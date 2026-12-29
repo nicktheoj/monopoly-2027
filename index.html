@@ -449,40 +449,33 @@
           </div>
 
           <!-- Quick Dice Buttons 1-6 -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold text-slate-600">輸入骰子點數（點擊立即前進）</span>
-              <span id="move-preview-hint" class="text-xs font-semibold text-slate-400">點選 1–6 或輸入自訂步數</span>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold text-slate-600">輸入骰子點數（點擊立即移動）</span>
+              <span id="move-preview-hint" class="text-xs font-semibold text-slate-400">點選骰出的 1–6 點・卡片效果自動套用</span>
             </div>
+            <div id="active-effects-banner" class="hidden rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 flex flex-wrap items-center gap-1.5 text-xs font-bold text-indigo-900"></div>
             <div class="grid grid-cols-6 gap-2">
               <button type="button" data-dice="1" class="dice-btn h-14 sm:h-16 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black text-xl sm:text-2xl shadow-sm transition flex flex-col items-center justify-center">
-                <span>1</span> <span class="text-[10px] font-medium opacity-80">格</span>
+                <span>1</span> <span class="dice-sub text-[10px] font-medium opacity-85">格</span>
               </button>
               <button type="button" data-dice="2" class="dice-btn h-14 sm:h-16 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black text-xl sm:text-2xl shadow-sm transition flex flex-col items-center justify-center">
-                <span>2</span> <span class="text-[10px] font-medium opacity-80">格</span>
+                <span>2</span> <span class="dice-sub text-[10px] font-medium opacity-85">格</span>
               </button>
               <button type="button" data-dice="3" class="dice-btn h-14 sm:h-16 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black text-xl sm:text-2xl shadow-sm transition flex flex-col items-center justify-center">
-                <span>3</span> <span class="text-[10px] font-medium opacity-80">格</span>
+                <span>3</span> <span class="dice-sub text-[10px] font-medium opacity-85">格</span>
               </button>
               <button type="button" data-dice="4" class="dice-btn h-14 sm:h-16 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black text-xl sm:text-2xl shadow-sm transition flex flex-col items-center justify-center">
-                <span>4</span> <span class="text-[10px] font-medium opacity-80">格</span>
+                <span>4</span> <span class="dice-sub text-[10px] font-medium opacity-85">格</span>
               </button>
               <button type="button" data-dice="5" class="dice-btn h-14 sm:h-16 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black text-xl sm:text-2xl shadow-sm transition flex flex-col items-center justify-center">
-                <span>5</span> <span class="text-[10px] font-medium opacity-80">格</span>
+                <span>5</span> <span class="dice-sub text-[10px] font-medium opacity-85">格</span>
               </button>
               <button type="button" data-dice="6" class="dice-btn h-14 sm:h-16 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-black text-xl sm:text-2xl shadow-sm transition flex flex-col items-center justify-center">
-                <span>6</span> <span class="text-[10px] font-medium opacity-80">格</span>
+                <span>6</span> <span class="dice-sub text-[10px] font-medium opacity-85">格</span>
               </button>
             </div>
           </div>
-
-          <!-- Custom Step Input -->
-          <form id="custom-step-form" class="flex items-center gap-2 pt-1">
-            <input id="custom-step-input" type="number" min="1" max="30" placeholder="自訂步數（如腳底抹油 +3、龜速駕駛 ÷2）" class="flex-1 px-3 py-2.5 text-sm rounded-xl border border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            <button id="btn-custom-step-submit" type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shrink-0 transition">
-              移動
-            </button>
-          </form>
 
           <!-- Pass Start Notice -->
           <div id="pass-start-alert" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 flex items-center justify-between gap-2 text-amber-900 text-sm font-bold">
@@ -1217,16 +1210,16 @@
       { id: 'c5', cat: '機會', name: '紅綠燈',       price: 4, desc: '指定一小隊原地暫停 3 分鐘，期間不能收取過路費。' },
       { id: 'c6', cat: '機會', name: '媽媽十塊',     price: 3, desc: '從銀行獲得 1–6 枚金幣（依擲骰點數決定）。' },
       { id: 'c7', cat: '機會', name: '天災人禍',     price: 4, desc: '指定一塊「其他小隊」的地標變成無人佔領狀態（不可拆自家地標）。' },
-      { id: 'c8', cat: '機會', name: '龜速駕駛',     price: 3, desc: '指定一小隊接下來 3 回合骰子點數除以 2（無條件捨去）。' },
+      { id: 'c8', cat: '機會', name: '龜速駕駛',     price: 3, desc: '指定任意小隊（可對自己使用）接下來 3 回合骰子點數除以 2（無條件捨去）。' },
       { id: 'f1', cat: '命運', name: '乖寶寶貼紙',   price: 4, desc: '被關進監獄時使用，可立即免等待 5 分鐘出獄並解除移動鎖定。' },
       { id: 'f2', cat: '命運', name: '資本主義之力', price: 4, desc: '踩到其他小隊地標（不含機場）時，花費 4 枚金幣（原價+2）直接買下且免過路費。' },
       { id: 'f3', cat: '命運', name: '告老師',       price: 4, desc: '指定任意小隊執行完原格任務後直接進入監獄。' },
       { id: 'f4', cat: '命運', name: '偷天換日',     price: 4, desc: '拿自己的一座地標（不含機場）與別隊已購買的地標交換。' },
       { id: 'f5', cat: '命運', name: '報復卡',       price: 3, desc: '當別隊向你施加卡片效果時，將該效果反彈給對方。' },
-      { id: 'f6', cat: '命運', name: '敗部復活券',   price: 2, desc: '在任務格挑戰失敗時，可立即再挑戰一次。' },
+      { id: 'f6', cat: '命運', name: '敗部復活券',   price: 2, desc: '僅於任務格挑戰失敗後（離開前）使用，使用後重新鎖定移動並再挑戰一次。' },
       { id: 'f7', cat: '命運', name: '腳底抹油',     price: 3, desc: '接下來三回合擲骰子點數 +3。' },
       { id: 'f8', cat: '命運', name: '通緝令',       price: 3, desc: '讓場上金幣最多的小隊成為通緝犯，2 分鐘內經過可搶 2 枚金幣。' },
-      { id: 'f9', cat: '命運', name: '五顆地瓜',     price: 3, desc: '持有至結算時可兌換 5 枚金幣（結算專用道具）。' }
+      { id: 'f9', cat: '命運', name: '五顆地瓜',     price: 3, desc: '持有至結算時可兌換 5 枚金幣，或隨時直接吃下五顆地瓜。' }
     ];
 
     const STARTING_CARDS = ['c2', 'f7', 'c6', 'f6'];
@@ -1272,11 +1265,39 @@
       return { jailCount: 0, lotteryMissCount: 0, cardUseCount: 0, taskWinCount: 0 };
     }
 
+    function createDefaultTeamEffects() {
+      return { oilTurns: 0, slowTurns: 0 };
+    }
+
+    function normalizeTeamEffects(e) {
+      const base = createDefaultTeamEffects();
+      if (!e || typeof e !== 'object') return base;
+      return {
+        oilTurns: typeof e.oilTurns === 'number' ? Math.max(0, Math.floor(e.oilTurns)) : 0,
+        slowTurns: typeof e.slowTurns === 'number' ? Math.max(0, Math.floor(e.slowTurns)) : 0
+      };
+    }
+
+    function computeEffectiveDiceSteps(rawDice, effects) {
+      const ef = normalizeTeamEffects(effects);
+      let steps = rawDice;
+      const applied = [];
+      if (ef.oilTurns > 0) {
+        steps += 3;
+        applied.push('腳底抹油 +3');
+      }
+      if (ef.slowTurns > 0) {
+        steps = Math.floor(steps / 2);
+        applied.push('龜速駕駛 ÷2 無條件捨去');
+      }
+      return { steps, applied, oilUsed: ef.oilTurns > 0, slowUsed: ef.slowTurns > 0 };
+    }
+
     const DEFAULT_TEAMS = [
-      { id: 1, name: '第一小隊', short: '1', pos: 7,  coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, stats: createDefaultTeamStats(), colorBg: 'bg-blue-600',    colorRing: 'ring-blue-400',    colorSoft: 'bg-blue-50 border-blue-300 text-blue-900' },
-      { id: 2, name: '第二小隊', short: '2', pos: 15, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, stats: createDefaultTeamStats(), colorBg: 'bg-rose-600',    colorRing: 'ring-rose-400',    colorSoft: 'bg-rose-50 border-rose-300 text-rose-900' },
-      { id: 3, name: '第三小隊', short: '3', pos: 21, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, stats: createDefaultTeamStats(), colorBg: 'bg-emerald-600', colorRing: 'ring-emerald-400', colorSoft: 'bg-emerald-50 border-emerald-300 text-emerald-900' },
-      { id: 4, name: '第四小隊', short: '4', pos: 26, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, stats: createDefaultTeamStats(), colorBg: 'bg-amber-500',   colorRing: 'ring-amber-400',   colorSoft: 'bg-amber-50 border-amber-300 text-amber-900' }
+      { id: 1, name: '第一小隊', short: '1', pos: 7,  coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, failedTaskTileId: null, stats: createDefaultTeamStats(), effects: createDefaultTeamEffects(), colorBg: 'bg-blue-600',    colorRing: 'ring-blue-400',    colorSoft: 'bg-blue-50 border-blue-300 text-blue-900' },
+      { id: 2, name: '第二小隊', short: '2', pos: 15, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, failedTaskTileId: null, stats: createDefaultTeamStats(), effects: createDefaultTeamEffects(), colorBg: 'bg-rose-600',    colorRing: 'ring-rose-400',    colorSoft: 'bg-rose-50 border-rose-300 text-rose-900' },
+      { id: 3, name: '第三小隊', short: '3', pos: 21, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, failedTaskTileId: null, stats: createDefaultTeamStats(), effects: createDefaultTeamEffects(), colorBg: 'bg-emerald-600', colorRing: 'ring-emerald-400', colorSoft: 'bg-emerald-50 border-emerald-300 text-emerald-900' },
+      { id: 4, name: '第四小隊', short: '4', pos: 26, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, failedTaskTileId: null, stats: createDefaultTeamStats(), effects: createDefaultTeamEffects(), colorBg: 'bg-amber-500',   colorRing: 'ring-amber-400',   colorSoft: 'bg-amber-50 border-amber-300 text-amber-900' }
     ];
 
     const ACHIEVEMENT_REWARD_COINS = 3;
@@ -1475,7 +1496,9 @@
             locked: t.locked || null,
             hasMoved: typeof t.hasMoved === 'boolean' ? t.hasMoved : (t.pos !== DEFAULT_TEAMS[i].pos),
             turnTileActed: typeof t.turnTileActed === 'boolean' ? t.turnTileActed : true,
-            stats: normalizeTeamStats(t.stats)
+            stats: normalizeTeamStats(t.stats),
+            effects: normalizeTeamEffects(t.effects),
+            failedTaskTileId: typeof t.failedTaskTileId === 'number' ? t.failedTaskTileId : null
           }));
         }
         if (parsed.owners && typeof parsed.owners === 'object') {
@@ -1560,7 +1583,9 @@
           locked: t.locked || null,
           hasMoved: typeof t.hasMoved === 'boolean' ? t.hasMoved : (t.pos !== DEFAULT_TEAMS[i].pos),
           turnTileActed: typeof t.turnTileActed === 'boolean' ? t.turnTileActed : true,
-          stats: normalizeTeamStats(t.stats)
+          stats: normalizeTeamStats(t.stats),
+            effects: normalizeTeamEffects(t.effects),
+            failedTaskTileId: typeof t.failedTaskTileId === 'number' ? t.failedTaskTileId : null
         }));
       }
       if (parsed.owners && typeof parsed.owners === 'object') {
@@ -1873,6 +1898,10 @@
       const inPrison = tile.type === 'prison';
       const tileOwner = state.owners[tile.id] || 0;
 
+      if (cardId === 'f9') {
+        return { usable: true, reason: '不受位置影響，可隨時吃下五顆地瓜（保留至結算可換 5 幣）' };
+      }
+
       if (inPrison && cardId !== 'f1') {
         return { usable: false, reason: '監獄中僅可使用「乖寶寶貼紙」' };
       }
@@ -1913,10 +1942,12 @@
 
         case 'f6':
           if (tile.type !== 'task') return { usable: false, reason: '僅於任務格挑戰失敗時可使用' };
-          return { usable: true, reason: `可於「${tile.name}」再挑戰一次` };
+          if (team.locked) return { usable: false, reason: '目前仍在任務進行／排隊中，挑戰失敗放行後才可使用' };
+          if (team.failedTaskTileId !== tile.id) return { usable: false, reason: '僅限於本任務格剛挑戰失敗後（離開前）使用' };
+          return { usable: true, reason: `於「${tile.name}」再挑戰一次（將重新鎖定移動）` };
 
         case 'f9':
-          return { usable: false, reason: '結算專用道具（結束時換 5 枚金幣）' };
+          return { usable: true, reason: '不受位置影響，可隨時吃下五顆地瓜（保留至結算可換 5 幣）' };
 
         default:
           return { usable: true, reason: '目前可直接發動' };
@@ -2501,6 +2532,7 @@
                 t.coins = Math.max(0, t.coins - 5);
                 addLog(`⏰ [監獄任務失敗] ${t.name} 於第 ${tile.id} 格「${tile.name}」限時未過關，扣除 5 枚金幣並放行出獄（餘額 ${t.coins} 幣）`);
               } else {
+                if (tile.type === 'task') t.failedTaskTileId = tile.id;
                 addLog(`⏰ [任務時間到自動放行] ${t.name} 於第 ${tile.id} 格「${tile.name}」限時結束，已自動放行移動`);
               }
               resetStationRoundForNextTeam(tile.id);
@@ -2606,8 +2638,23 @@
       });
       const team = getTeamById(teamId);
       const coins = team ? team.coins : 0;
+      const sweetPotatoCount = (team && Array.isArray(team.cards))
+        ? team.cards.filter(cid => cid === 'f9').length
+        : 0;
+      const sweetPotatoBonus = sweetPotatoCount * 5;
       const totalProps = landmarks + airports;
-      return { landmarks, airports, totalProps, taxDue: 2 + totalProps, propValue, totalAssets: coins + propValue };
+      const baseAssets = coins + propValue;
+      return {
+        landmarks,
+        airports,
+        totalProps,
+        taxDue: 2 + totalProps,
+        propValue,
+        sweetPotatoCount,
+        sweetPotatoBonus,
+        baseAssets,
+        totalAssets: baseAssets + sweetPotatoBonus
+      };
     }
 
     function getWantedTeamIds() {
@@ -2698,14 +2745,48 @@
         return;
       }
 
-      const n = parseInt(steps, 10);
-      if (isNaN(n) || n <= 0) return;
+      const rawDice = parseInt(steps, 10);
+      if (isNaN(rawDice) || rawDice <= 0) return;
+
+      team.effects = normalizeTeamEffects(team.effects);
+      const prevEffects = { ...team.effects };
+      const calc = computeEffectiveDiceSteps(rawDice, team.effects);
+      const n = calc.steps;
+      if (calc.oilUsed) team.effects.oilTurns = Math.max(0, team.effects.oilTurns - 1);
+      if (calc.slowUsed) team.effects.slowTurns = Math.max(0, team.effects.slowTurns - 1);
 
       const prevPos = team.pos;
       const prevLocked = team.locked;
       const prevHasMoved = team.hasMoved;
       const prevTurnTileActed = team.turnTileActed;
+      const prevFailedTaskTileId = team.failedTaskTileId || null;
       const dir = state.direction;
+      const effectTag = calc.applied.length > 0 ? `（骰出 ${rawDice}｜${calc.applied.join('、')}）` : '';
+
+      // If slow-motion floor rounds 1 -> 0 steps, stay in place without re-triggering tile bonus
+      if (n <= 0) {
+        state.history.push({
+          teamId: team.id,
+          prevPos,
+          prevLocked,
+          prevHasMoved,
+          prevTurnTileActed,
+          prevEffects,
+          startBonusGiven: 0,
+          jailAdded: 0,
+          newPos: prevPos,
+          steps: 0,
+          dir
+        });
+        if (state.history.length > 30) state.history.shift();
+        addLog(`${team.name} 移動 0 格${effectTag}：停留於第 ${prevPos} 格（${getTile(prevPos).name}）`);
+        document.getElementById('pass-start-alert').classList.add('hidden');
+        saveState();
+        renderLeaderView();
+        showToast(`🐢 骰出 ${rawDice} 點經無條件捨去為 0 格，本回合停留原地！`, 'amber');
+        return;
+      }
+
       let passedStart = false;
       const pathIds = [];
 
@@ -2723,11 +2804,12 @@
       team.pos = newPos;
       team.hasMoved = true;
       team.turnTileActed = false;
+      team.failedTaskTileId = null;
       team.locked = getLockForTile(tile, team.id);
       if (!team.stats) team.stats = createDefaultTeamStats();
       const jailAdded = newPos === 16 ? 1 : 0;
       if (jailAdded) team.stats.jailCount += 1;
-      if (team.locked && team.locked.mode === 'station' && (tile.timerSec || tile.wordbank)) {
+      if (team.locked && team.locked.mode === 'station' && (tile.timerSec || tile.wordbank) && getWaitingTeamsAtStation(tile.id).length === 1) {
         state.stationLive[tile.id] = {
           running: false,
           remainingMs: (tile.timerSec || 0) * 1000,
@@ -2753,6 +2835,8 @@
         prevLocked,
         prevHasMoved,
         prevTurnTileActed,
+        prevFailedTaskTileId,
+        prevEffects,
         startBonusGiven: passedWithoutLanding ? 3 : 0,
         jailAdded,
         newPos,
@@ -2761,7 +2845,7 @@
       });
       if (state.history.length > 30) state.history.shift();
 
-      addLog(`${team.name} ${dirWord} ${n} 格：第 ${prevPos} 格 → 第 ${newPos} 格（${tile.name}）${passedWithoutLanding ? '【經過起點 +3 幣】' : ''}${team.locked ? '【鎖定移動】' : ''}`);
+      addLog(`${team.name} ${dirWord} ${n} 格${effectTag}：第 ${prevPos} 格 → 第 ${newPos} 格（${tile.name}）${passedWithoutLanding ? '【經過起點 +3 幣】' : ''}${team.locked ? '【鎖定移動】' : ''}`);
 
       const startAlert = document.getElementById('pass-start-alert');
       if (passedWithoutLanding) {
@@ -2776,9 +2860,9 @@
       flashPath(pathIds);
 
       if (team.locked) {
-        showToast(`抵達第 ${newPos} 格「${tile.name}」— 已鎖定移動，請完成該格動作`, 'amber');
+        showToast(`抵達第 ${newPos} 格「${tile.name}」${effectTag} — 已鎖定移動`, 'amber');
       } else {
-        showToast(`${team.name} ${dirWord} ${n} 格 → 第 ${newPos} 格「${tile.name}」`, 'blue');
+        showToast(`${team.name} ${dirWord} ${n} 格${effectTag} → 第 ${newPos} 格「${tile.name}」`, 'blue');
       }
     }
 
@@ -2796,6 +2880,10 @@
       team.locked = last.prevLocked || null;
       team.hasMoved = typeof last.prevHasMoved === 'boolean' ? last.prevHasMoved : team.hasMoved;
       team.turnTileActed = typeof last.prevTurnTileActed === 'boolean' ? last.prevTurnTileActed : true;
+      team.failedTaskTileId = typeof last.prevFailedTaskTileId === 'number' ? last.prevFailedTaskTileId : null;
+      if (last.prevEffects) {
+        team.effects = normalizeTeamEffects(last.prevEffects);
+      }
       if (last.startBonusGiven) {
         team.coins = Math.max(0, team.coins - last.startBonusGiven);
       }
@@ -3036,10 +3124,36 @@
       const canUndo = running && state.history.length > 0 && state.history[state.history.length - 1].teamId === team.id;
       document.getElementById('btn-undo').disabled = !canUndo;
 
-      // Enable / Disable Dice & Custom Move controls based on global timer + tile lock
-      document.querySelectorAll('.dice-btn').forEach(btn => { btn.disabled = moveBlocked; });
-      document.getElementById('custom-step-input').disabled = moveBlocked;
-      document.getElementById('btn-custom-step-submit').disabled = moveBlocked;
+      // Enable / Disable Dice controls & render active movement card effects
+      const ef = normalizeTeamEffects(team.effects);
+      const hasMoveEffects = ef.oilTurns > 0 || ef.slowTurns > 0;
+      const efBanner = document.getElementById('active-effects-banner');
+      if (efBanner) {
+        if (hasMoveEffects) {
+          const pills = [];
+          if (ef.oilTurns > 0) pills.push(`<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">⚡ 腳底抹油 +3（剩 ${ef.oilTurns} 回合）</span>`);
+          if (ef.slowTurns > 0) pills.push(`<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">🐢 龜速駕駛 ÷2 無條件捨去（剩 ${ef.slowTurns} 回合）</span>`);
+          efBanner.innerHTML = `<span class="text-[11px] font-black text-indigo-900">✨ 自動套用中：</span>${pills.join('')}`;
+          efBanner.classList.remove('hidden');
+        } else {
+          efBanner.classList.add('hidden');
+        }
+      }
+      document.querySelectorAll('.dice-btn').forEach(btn => {
+        btn.disabled = moveBlocked;
+        const raw = parseInt(btn.dataset.dice, 10);
+        const sub = btn.querySelector('.dice-sub');
+        if (sub) {
+          if (hasMoveEffects) {
+            const eff = computeEffectiveDiceSteps(raw, ef).steps;
+            sub.textContent = `走 ${eff} 格`;
+            sub.className = 'dice-sub text-[10px] font-black text-amber-200';
+          } else {
+            sub.textContent = '格';
+            sub.className = 'dice-sub text-[10px] font-medium opacity-85';
+          }
+        }
+      });
       document.getElementById('lock-draw-select').disabled = !running;
       document.getElementById('btn-confirm-draw-unlock').disabled = !running;
       document.getElementById('btn-confirm-tile-action').disabled = !running;
@@ -3597,7 +3711,14 @@
             }).join('')}
           </select>
         `;
-      } else if (['c4', 'c5', 'c8', 'f3'].includes(cardId)) {
+      } else if (cardId === 'c8') {
+        controlsEl.innerHTML = `
+          <label class="block text-xs font-bold text-indigo-900">選擇「龜速駕駛」對象（可選自己或其他小隊，接下來 3 回合點數 ÷2 無條件捨去）：</label>
+          <select id="card-param-1" class="w-full text-xs font-bold bg-white border border-indigo-300 rounded-xl px-3 py-2">
+            ${state.teams.map(t => `<option value="${t.id}">${t.name}${t.id === team.id ? '（本隊）' : ''}（目前第 ${t.pos} 格）</option>`).join('')}
+          </select>
+        `;
+      } else if (['c4', 'c5', 'f3'].includes(cardId)) {
         controlsEl.innerHTML = `
           <label class="block text-xs font-bold text-indigo-900">選擇施加對象小隊（通知中控執行）：</label>
           <select id="card-param-1" class="w-full text-xs font-bold bg-white border border-indigo-300 rounded-xl px-3 py-2">
@@ -3639,6 +3760,7 @@
         team.pos = p1;
         team.hasMoved = true;
         team.turnTileActed = false;
+        team.failedTaskTileId = null;
         team.locked = getLockForTile(getTile(p1), team.id);
         state.history = [];
         state.inspectedTileId = p1;
@@ -3697,15 +3819,45 @@
           addLog(`🃏 ${team.name} 對 ${targetTeam.name} 使用【告老師】→ 送入第 16 格監獄並鎖定`);
           showToast(`⛓️ 已將 ${targetTeam.name} 送進監獄！`, 'rose');
         }
-      } else if (['c4', 'c5', 'c8'].includes(cardId) && p1) {
+      } else if (cardId === 'c8' && p1) {
+        const targetTeam = getTeamById(p1);
+        if (targetTeam) {
+          targetTeam.effects = normalizeTeamEffects(targetTeam.effects);
+          targetTeam.effects.slowTurns += 3;
+          const isSelfTarget = targetTeam.id === team.id;
+          addLog(`🃏 ${team.name} 對 ${isSelfTarget ? '本隊' : targetTeam.name} 使用【龜速駕駛】→ 接下來 ${targetTeam.effects.slowTurns} 回合骰子點數 ÷2（無條件捨去）`);
+          showToast(`🐢 已對 ${isSelfTarget ? '本隊' : targetTeam.name} 套用「龜速駕駛」（剩 ${targetTeam.effects.slowTurns} 回合）！`, 'blue');
+        }
+      } else if (cardId === 'f7') {
+        team.effects = normalizeTeamEffects(team.effects);
+        team.effects.oilTurns += 3;
+        addLog(`🃏 ${team.name} 使用【腳底抹油】→ 接下來 ${team.effects.oilTurns} 回合骰子點數自動 +3`);
+        showToast(`⚡ 已套用「腳底抹油」：接下來 ${team.effects.oilTurns} 回合點數 +3！`, 'emerald');
+      } else if (['c4', 'c5'].includes(cardId) && p1) {
         const targetTeam = getTeamById(p1);
         addLog(`🃏 ${team.name} 對 ${targetTeam ? targetTeam.name : ''} 使用【${def.name}】（請中控協助通知執行）`);
         showToast(`已對 ${targetTeam ? targetTeam.name : ''} 發動「${def.name}」！`, 'blue');
+      } else if (cardId === 'f6') {
+        const curTile = getTile(team.pos);
+        team.failedTaskTileId = null;
+        team.locked = { tileId: curTile.id, mode: 'station', queueSeq: nextQueueSeq(), queuedAt: Date.now() };
+        if (getWaitingTeamsAtStation(curTile.id).length === 1) {
+          resetStationRoundForNextTeam(curTile.id);
+        }
+        state.history = [];
+        const qInfoRevive = getTeamStationQueueInfo(team);
+        const qText = qInfoRevive.index > 0 ? `（排隊第 ${qInfoRevive.index + 1} 順位）` : '';
+        addLog(`🃏 ${team.name} 於第 ${curTile.id} 格「${curTile.name}」使用【敗部復活券】→ 重新進入鎖移動狀態再挑戰一次${qText}`);
+        showToast(`🔥 已使用「敗部復活券」！已重新鎖定移動並再次挑戰「${curTile.name}」${qText}`, 'amber');
+        document.getElementById('cards-modal').classList.add('hidden');
       } else if (cardId === 'f8') {
         const ids = triggerWantedAlert(team.name);
         const names = ids.map(id => getTeamById(id).name).join('、');
         addLog(`🃏 ${team.name} 使用【通緝令】！通緝犯為：${names}（限時 2 分鐘）`);
         showToast(`🚨 通緝令發動（2 分鐘）！通緝犯：${names}`, 'rose');
+      } else if (cardId === 'f9') {
+        addLog(`🍠 ${team.name} 吃下五顆地瓜！`);
+        showToast(`🍠 吃下五顆地瓜！`, 'amber');
       } else {
         addLog(`🃏 ${team.name} 使用【${def.name}】`);
         showToast(`已使用「${def.name}」！`, 'emerald');
@@ -4265,7 +4417,7 @@
             <div class="text-right">
               <div class="text-xs text-slate-300 font-bold">目前總資產</div>
               <div class="text-2xl font-black text-amber-300">${myRankEntry.stats.totalAssets} 幣</div>
-              <div class="text-[11px] text-slate-300">現金 ${team.coins} ＋ 房產 ${myRankEntry.stats.propValue}</div>
+              <div class="text-[11px] text-slate-300">現金 ${team.coins} ＋ 房產 ${myRankEntry.stats.propValue}${myRankEntry.stats.sweetPotatoBonus > 0 ? ` ＋ 🍠五顆地瓜 +${myRankEntry.stats.sweetPotatoBonus}` : ''}</div>
             </div>
           </div>
           <p class="text-xs text-slate-300 font-semibold">總控台啟動成就結算後，這裡會即時顯示本隊獲得的成就與最終名次！</p>
@@ -4314,7 +4466,7 @@
           <div class="rounded-xl bg-white/10 border border-white/15 p-3.5 text-center">
             <div class="text-[11px] font-bold text-slate-300">本隊最終總資產</div>
             <div class="text-2xl sm:text-3xl font-black text-amber-300 mt-1">${myRankEntry.stats.totalAssets} 幣</div>
-            <div class="text-[11px] text-slate-300 mt-1">現金 ${team.coins} ＋ 房產 ${myRankEntry.stats.propValue}</div>
+            <div class="text-[11px] text-slate-300 mt-1">現金 ${team.coins} ＋ 房產 ${myRankEntry.stats.propValue}${myRankEntry.stats.sweetPotatoBonus > 0 ? ` ＋ 🍠五顆地瓜 +${myRankEntry.stats.sweetPotatoBonus}` : ''}</div>
           </div>
           <div class="rounded-xl bg-white/10 border border-white/15 p-3.5 text-center">
             <div class="text-[11px] font-bold text-slate-300">本隊達成成就</div>
@@ -4322,6 +4474,18 @@
             <div class="text-[11px] font-bold text-amber-300 mt-1">成就加分 +${myBonusCoins} 幣</div>
           </div>
         </div>
+
+        ${myRankEntry.stats.sweetPotatoCount > 0 ? `
+        <div class="rounded-xl bg-orange-400/15 border border-orange-300/50 p-3 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-xl shrink-0">🍠</span>
+            <div class="min-w-0">
+              <div class="text-sm font-black text-orange-200">五顆地瓜結算兌換（持有 ${myRankEntry.stats.sweetPotatoCount} 張）</div>
+              <div class="text-[11px] text-slate-200">每張結算專用道具可兌換 5 枚金幣，已自動計入最終總資產</div>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-orange-400 text-slate-950 text-xs font-black shrink-0">+${myRankEntry.stats.sweetPotatoBonus} 幣</span>
+        </div>` : ''}
 
         <div class="space-y-2">
           <div class="text-xs font-extrabold text-amber-200">🏅 本隊達成的成就清單</div>
@@ -4622,12 +4786,14 @@
           }
         } else if (passedTask) {
           team.coins += 4;
+          team.failedTaskTileId = null;
           if (!team.stats) team.stats = createDefaultTeamStats();
           team.stats.taskWinCount += 1;
           addLog(`✅ [關主放行] ${team.name} 通過第 ${tile.id} 格「${tile.name}」，獲得 4 枚金幣並解鎖移動`);
           showToast(`${team.name} 過關 +4 幣，已放行移動${nextHint}！`, 'emerald');
         } else {
-          addLog(`🔓 [關主放行] ${team.name} 結束第 ${tile.id} 格「${tile.name}」（未過關）並解鎖移動`);
+          team.failedTaskTileId = tile.id;
+          addLog(`🔓 [關主放行] ${team.name} 結束第 ${tile.id} 格「${tile.name}」（未過關，可使用敗部復活券）並解鎖移動`);
           showToast(`${team.name} 已結束本關並放行移動${nextHint}`, 'slate');
         }
       } else {
@@ -4956,7 +5122,11 @@
                 <span class="w-8 h-8 rounded-xl ${team.colorBg} text-white font-black text-sm flex items-center justify-center shadow-xs">${team.short}</span>
                 <span class="font-black text-slate-900">${team.name}</span>
               </div>
-              ${isWanted ? `<span class="wanted-countdown-badge px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">🚨 通緝犯 ${formatTime(wantedRemSec)}</span>` : ''}
+              <div class="flex items-center gap-1 flex-wrap justify-end">
+                ${(team.effects && team.effects.oilTurns > 0) ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">⚡抹油×${team.effects.oilTurns}</span>` : ''}
+                ${(team.effects && team.effects.slowTurns > 0) ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black">🐢龜速×${team.effects.slowTurns}</span>` : ''}
+                ${isWanted ? `<span class="wanted-countdown-badge px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">🚨 通緝犯 ${formatTime(wantedRemSec)}</span>` : ''}
+              </div>
             </div>
 
             <div class="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-1.5">
@@ -5023,8 +5193,8 @@
                 <div class="text-xs font-black text-rose-600">${stats.taxDue} 幣</div>
               </div>
               <div class="rounded-lg bg-slate-50 p-1.5">
-                <div class="text-[10px] text-slate-400 font-bold">總資產</div>
-                <div class="text-xs font-black text-indigo-700">${stats.totalAssets} 幣</div>
+                <div class="text-[10px] text-slate-400 font-bold">總資產${stats.sweetPotatoCount > 0 ? ` 🍠×${stats.sweetPotatoCount}` : ''}</div>
+                <div class="text-xs font-black text-indigo-700">${stats.sweetPotatoBonus > 0 ? `${stats.baseAssets}<span class="text-orange-600">+${stats.sweetPotatoBonus}</span> 幣` : `${stats.baseAssets} 幣`}</div>
               </div>
             </div>
             <div class="text-[10px] font-bold text-slate-500 bg-slate-50 rounded-lg px-2 py-1 flex items-center justify-between">
@@ -5191,23 +5361,30 @@
       // Live Ranking
       const rankingEl = document.getElementById('admin-ranking-list');
       const ranked = getRankedTeamsWithTies();
+      const isSettlingOrEnded = Boolean((state.settlement && state.settlement.active) || (state.gameTimer && state.gameTimer.status === 'ended'));
 
-      rankingEl.innerHTML = ranked.map(item => `
+      rankingEl.innerHTML = ranked.map(item => {
+        const spBonus = item.stats.sweetPotatoBonus || 0;
+        const spText = spBonus > 0 ? ` ＋ <span class="font-bold text-orange-600">🍠五顆地瓜 +${spBonus}</span>` : '';
+        const assetDisplay = (!isSettlingOrEnded && spBonus > 0)
+          ? `${item.stats.baseAssets}<span class="text-orange-600">+${spBonus}</span> 幣`
+          : `${item.stats.totalAssets} 幣`;
+        return `
         <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
           <div class="flex items-center gap-2.5">
             <span class="w-6 h-6 rounded-full ${item.rank === 1 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'} font-black text-xs flex items-center justify-center">${item.rank}</span>
             <span class="w-6 h-6 rounded-lg ${item.team.colorBg} text-white font-black text-xs flex items-center justify-center">${item.team.short}</span>
             <div>
               <div class="text-xs font-black text-slate-900">${item.team.name}${item.isTied ? ' <span class="text-[10px] text-amber-700">（並列）</span>' : ''}</div>
-              <div class="text-[10px] text-slate-500">現金 ${item.team.coins} ＋ 房產 ${item.stats.propValue}</div>
+              <div class="text-[10px] text-slate-500">現金 ${item.team.coins} ＋ 房產 ${item.stats.propValue}${spText}</div>
             </div>
           </div>
           <div class="text-right">
-            <div class="text-sm font-black text-indigo-700">${item.stats.totalAssets} 幣</div>
+            <div class="text-sm font-black text-indigo-700">${assetDisplay}</div>
             <div class="text-[10px] font-bold text-amber-700">名次獎勵 +${item.rankReward} 幣</div>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
 
       // Admin 30-Tile Compact Board
       const adminBoard = document.getElementById('admin-board-grid');
@@ -5689,18 +5866,7 @@
         btn.addEventListener('click', () => moveMyTeam(btn.dataset.dice));
       });
 
-      // Custom step form (Leader)
-      document.getElementById('custom-step-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const input = document.getElementById('custom-step-input');
-        const val = parseInt(input.value, 10);
-        if (isNaN(val) || val < 1 || val > 30) {
-          showToast('請輸入 1 到 30 之間的整數步數', 'amber');
-          return;
-        }
-        moveMyTeam(val);
-        input.value = '';
-      });
+      // Custom step form removed; dice 1-6 auto-apply active card effects
 
       document.getElementById('btn-direction').addEventListener('click', () => {
         if (!isGameRunning()) { showToast(getGameTimerMeta().toastMsg, 'rose'); return; }
@@ -5751,6 +5917,7 @@
             if (!targetTeam.stats) targetTeam.stats = createDefaultTeamStats();
             targetTeam.stats.taskWinCount += 1;
             targetTeam.locked = null;
+            targetTeam.failedTaskTileId = null;
             stopTimer('過關・已自動放行');
             resetStationRoundForNextTeam(tile.id);
             const nextW = getWaitingTeamsAtStation(tile.id);

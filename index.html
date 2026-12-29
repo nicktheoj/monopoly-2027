@@ -516,10 +516,25 @@
               <ul id="detail-rules-list" class="text-sm text-slate-800 space-y-1.5 list-disc pl-4 leading-relaxed"></ul>
             </div>
 
-            <!-- Shop Menu (Read-only preview for players) -->
-            <div id="shop-box" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-2 max-h-48 overflow-y-auto thin-scroll">
-              <div class="text-xs font-bold text-amber-900">雜貨店價目表（店主抽 4 張上架・無購買上限・花 2 幣可刷新）</div>
-              <div id="shop-menu-grid" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+            <!-- Chance / Fate Card Descriptions (shown when inspecting Chance or Fate tiles) -->
+            <div id="card-guide-box" class="hidden rounded-xl bg-violet-50 border border-violet-200 p-3 space-y-2 max-h-56 overflow-y-auto thin-scroll">
+              <div id="card-guide-title" class="text-xs font-extrabold text-violet-900">卡牌功能一覽</div>
+              <div id="card-guide-list" class="space-y-1.5 text-xs"></div>
+            </div>
+
+            <!-- Shop Menu & Live Synced Shelf (Read-only preview for players) -->
+            <div id="shop-box" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-2.5 max-h-72 overflow-y-auto thin-scroll">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold text-amber-950">🛒 目前上架貨物（即時同步）</span>
+                  <span id="shop-live-shelf-status" class="text-[11px] font-bold text-amber-700"></span>
+                </div>
+                <div id="shop-live-shelf-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs"></div>
+              </div>
+              <div class="pt-2 border-t border-amber-200/80 space-y-1.5">
+                <div class="text-xs font-bold text-amber-900">雜貨店價目表（每種卡片全場上限 2 張・花 2 幣可刷新）</div>
+                <div id="shop-menu-grid" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+              </div>
             </div>
           </div>
 
@@ -1210,7 +1225,7 @@
       { id: 'f5', cat: '命運', name: '報復卡',       price: 3, desc: '當別隊向你施加卡片效果時，將該效果反彈給對方。' },
       { id: 'f6', cat: '命運', name: '敗部復活券',   price: 2, desc: '在任務格挑戰失敗時，可立即再挑戰一次。' },
       { id: 'f7', cat: '命運', name: '腳底抹油',     price: 3, desc: '接下來三回合擲骰子點數 +3。' },
-      { id: 'f8', cat: '命運', name: '通緝令',       price: 3, desc: '讓場上金幣最多的小隊成為通緝犯，5 分鐘內經過可搶 2 枚金幣。' },
+      { id: 'f8', cat: '命運', name: '通緝令',       price: 3, desc: '讓場上金幣最多的小隊成為通緝犯，2 分鐘內經過可搶 2 枚金幣。' },
       { id: 'f9', cat: '命運', name: '五顆地瓜',     price: 3, desc: '持有至結算時可兌換 5 枚金幣（結算專用道具）。' }
     ];
 
@@ -1352,7 +1367,7 @@
     // 網址直接填在下方引號中（例如 'https://my-camp-default-rtdb.asia-southeast1.firebasedatabase.app'）
     // 也可留空，之後由總控台輸入並複製專屬同步網址給大家！
     // =========================================================================
-    const DEFAULT_FIREBASE_DB_URL = 'https://monopoly-2027-default-rtdb.asia-southeast1.firebasedatabase.app/';
+    const DEFAULT_FIREBASE_DB_URL = 'https://monopoly-2027-default-rtdb.asia-southeast1.firebasedatabase.app';
 
     const STORAGE_KEY = 'monopoly_2027_camp_state_v5';
     const CLOUD_URL_KEY = 'monopoly_2027_cloud_db_url';
@@ -1435,8 +1450,10 @@
       lottoQty: 1,
       prisonPendingTask: null, // { teamId, taskTileId }
       settlement: createDefaultSettlement(),
-      queueSeq: 0
+      queueSeq: 0,
+      wantedAlert: null // null | { teamIds: number[], endAt: number, startedBy: string }
     };
+    const WANTED_DURATION_MS = 2 * 60 * 1000;
 
     function loadState() {
       try {
@@ -1497,6 +1514,15 @@
         if (typeof parsed.queueSeq === 'number' && parsed.queueSeq >= 0) {
           state.queueSeq = parsed.queueSeq;
         }
+        if (parsed.wantedAlert && Array.isArray(parsed.wantedAlert.teamIds) && typeof parsed.wantedAlert.endAt === 'number' && parsed.wantedAlert.endAt > Date.now()) {
+          state.wantedAlert = {
+            teamIds: parsed.wantedAlert.teamIds,
+            endAt: parsed.wantedAlert.endAt,
+            startedBy: parsed.wantedAlert.startedBy || ''
+          };
+        } else {
+          state.wantedAlert = null;
+        }
       } catch (e) {
         // Ignore storage errors
       }
@@ -1515,7 +1541,8 @@
         stationLive: state.stationLive,
         adminCalls: state.adminCalls.slice(0, 40),
         settlement: state.settlement,
-        queueSeq: state.queueSeq || 0
+        queueSeq: state.queueSeq || 0,
+        wantedAlert: getActiveWantedAlert()
       };
     }
 
@@ -1579,6 +1606,15 @@
       }
       if (typeof parsed.queueSeq === 'number' && parsed.queueSeq >= 0) {
         state.queueSeq = parsed.queueSeq;
+      }
+      if (parsed.wantedAlert && Array.isArray(parsed.wantedAlert.teamIds) && typeof parsed.wantedAlert.endAt === 'number' && parsed.wantedAlert.endAt > Date.now()) {
+        state.wantedAlert = {
+          teamIds: parsed.wantedAlert.teamIds,
+          endAt: parsed.wantedAlert.endAt,
+          startedBy: parsed.wantedAlert.startedBy || ''
+        };
+      } else {
+        state.wantedAlert = null;
       }
     }
 
@@ -2183,6 +2219,7 @@
       state.prisonPendingTask = null;
       state.settlement = createDefaultSettlement();
       state.queueSeq = 0;
+      state.wantedAlert = null;
 
       addLog(`🔄 [重設開局] 中控台已重設總計時為 ${formatTime(Math.ceil(gt.defaultMs / 1000))}，並自動回復各小隊起點設置、地產歸屬與成就紀錄`);
       saveState();
@@ -2344,6 +2381,7 @@
         }
         renderGlobalTimerUI();
         renderLeaderSyncedStationUI();
+        tickWantedAlertUI();
       }, 250);
     }
 
@@ -2575,6 +2613,44 @@
     function getWantedTeamIds() {
       const maxCoins = Math.max(...state.teams.map(t => t.coins));
       return state.teams.filter(t => t.coins === maxCoins).map(t => t.id);
+    }
+
+    function getActiveWantedAlert() {
+      if (!state.wantedAlert || !Array.isArray(state.wantedAlert.teamIds) || state.wantedAlert.teamIds.length === 0) {
+        return null;
+      }
+      if (typeof state.wantedAlert.endAt !== 'number' || state.wantedAlert.endAt <= Date.now()) {
+        return null;
+      }
+      return state.wantedAlert;
+    }
+
+    function triggerWantedAlert(startedByLabel) {
+      const ids = getWantedTeamIds();
+      state.wantedAlert = {
+        teamIds: ids,
+        endAt: Date.now() + WANTED_DURATION_MS,
+        startedBy: startedByLabel || ''
+      };
+      return ids;
+    }
+
+    function tickWantedAlertUI() {
+      if (!state.wantedAlert) return;
+      const remMs = state.wantedAlert.endAt - Date.now();
+      if (remMs <= 0) {
+        state.wantedAlert = null;
+        addLog('✅ [通緝令結束] 2 分鐘通緝時間已到期，已自動解除通緝犯標記');
+        saveState();
+        if (state.session && state.session.role === 'admin') {
+          renderAdminView();
+        }
+        return;
+      }
+      const remSec = Math.ceil(remMs / 1000);
+      document.querySelectorAll('.wanted-countdown-badge').forEach(el => {
+        el.textContent = `🚨 通緝犯 ${formatTime(remSec)}`;
+      });
     }
 
     function showToast(msg, tone = 'slate') {
@@ -2999,7 +3075,7 @@
 
           const selectEl = document.getElementById('lock-draw-select');
           selectEl.innerHTML = CARDS.filter(c => c.cat === catName)
-            .map(c => `<option value="${c.id}">${c.name} — ${c.desc}</option>`)
+            .map(c => `<option value="${c.id}">${c.name}</option>`)
             .join('');
           document.getElementById('lock-draw-label').textContent = `選擇抽到的${catName}卡：`;
           drawBox.classList.remove('hidden');
@@ -3626,10 +3702,10 @@
         addLog(`🃏 ${team.name} 對 ${targetTeam ? targetTeam.name : ''} 使用【${def.name}】（請中控協助通知執行）`);
         showToast(`已對 ${targetTeam ? targetTeam.name : ''} 發動「${def.name}」！`, 'blue');
       } else if (cardId === 'f8') {
-        const ids = getWantedTeamIds();
+        const ids = triggerWantedAlert(team.name);
         const names = ids.map(id => getTeamById(id).name).join('、');
-        addLog(`🃏 ${team.name} 使用【通緝令】！目前通緝犯為：${names}`);
-        showToast(`🚨 通緝令發動！目前通緝犯：${names}`, 'rose');
+        addLog(`🃏 ${team.name} 使用【通緝令】！通緝犯為：${names}（限時 2 分鐘）`);
+        showToast(`🚨 通緝令發動（2 分鐘）！通緝犯：${names}`, 'rose');
       } else {
         addLog(`🃏 ${team.name} 使用【${def.name}】`);
         showToast(`已使用「${def.name}」！`, 'emerald');
@@ -3689,15 +3765,60 @@
         rulesList.appendChild(li);
       });
 
+      const cardGuideBox = document.getElementById('card-guide-box');
+      if (tile.type === 'chance' || tile.type === 'fate') {
+        const isChance = tile.type === 'chance';
+        const catName = isChance ? '機會' : '命運';
+        cardGuideBox.classList.remove('hidden');
+        cardGuideBox.className = `rounded-xl ${isChance ? 'bg-violet-50 border-violet-200' : 'bg-purple-50 border-purple-200'} border p-3 space-y-2 max-h-56 overflow-y-auto thin-scroll`;
+        document.getElementById('card-guide-title').textContent = `${isChance ? '❓' : '⚡'} ${catName}卡功能介紹一覽`;
+        document.getElementById('card-guide-list').innerHTML = CARDS.filter(c => c.cat === catName).map(c => `
+          <div class="rounded-lg bg-white border ${isChance ? 'border-violet-200' : 'border-purple-200'} px-2.5 py-1.5">
+            <div class="font-black text-slate-900">${c.name}</div>
+            <div class="text-[11px] text-slate-600 leading-snug mt-0.5">${c.desc}</div>
+          </div>
+        `).join('');
+      } else {
+        cardGuideBox.classList.add('hidden');
+      }
+
       const shopBox = document.getElementById('shop-box');
       if (tile.isShop) {
         shopBox.classList.remove('hidden');
-        document.getElementById('shop-menu-grid').innerHTML = CARDS.map(item => `
-          <div class="flex items-center justify-between bg-white rounded-lg px-2 py-1 border border-amber-200">
-            <span class="truncate"><span class="text-[10px] font-bold ${item.cat === '機會' ? 'text-violet-600' : 'text-purple-700'} mr-1">[${item.cat}]</span>${item.name}</span>
-            <span class="font-black text-amber-700 shrink-0 ml-1">${item.price} 幣</span>
-          </div>
-        `).join('');
+        const liveStatusEl = document.getElementById('shop-live-shelf-status');
+        const liveGridEl = document.getElementById('shop-live-shelf-grid');
+        if (state.shopShelf.needsRestock) {
+          liveStatusEl.textContent = '等待店主上架';
+          liveGridEl.innerHTML = '<div class="col-span-full rounded-lg bg-white/80 border border-dashed border-amber-300 px-2.5 py-2 text-center text-[11px] font-bold text-amber-800">⏳ 店主尚未上架本輪 4 張卡牌</div>';
+        } else {
+          liveStatusEl.textContent = `已刷新 ${state.shopShelf.refreshCount} 次`;
+          liveGridEl.innerHTML = state.shopShelf.slots.map((cid, idx) => {
+            const def = getCardDef(cid);
+            if (!def) return '';
+            const remain = getShopCardRemaining(cid);
+            const sold = state.shopShelf.soldFlags[idx] || remain <= 0;
+            const statusText = remain <= 0 ? '已售罄' : (sold ? '已售出' : `剩 ${remain}/${SHOP_MAX_PER_CARD}`);
+            const statusCls = sold ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-800';
+            return `
+              <div class="flex items-center justify-between gap-1.5 rounded-lg px-2.5 py-1.5 border ${sold ? 'bg-slate-100 border-slate-200 opacity-65' : 'bg-white border-amber-300'}">
+                <div class="min-w-0">
+                  <div class="font-black text-slate-900 truncate"><span class="text-[10px] font-bold ${def.cat === '機會' ? 'text-violet-600' : 'text-purple-700'} mr-1">[${def.cat}]</span>${def.name}</div>
+                  <div class="text-[10px] font-bold text-amber-700">${def.price} 幣</div>
+                </div>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-black shrink-0 ${statusCls}">${statusText}</span>
+              </div>
+            `;
+          }).join('');
+        }
+        document.getElementById('shop-menu-grid').innerHTML = CARDS.map(item => {
+          const rem = getShopCardRemaining(item.id);
+          return `
+            <div class="flex items-center justify-between bg-white rounded-lg px-2 py-1 border border-amber-200 ${rem <= 0 ? 'opacity-50' : ''}">
+              <span class="truncate"><span class="text-[10px] font-bold ${item.cat === '機會' ? 'text-violet-600' : 'text-purple-700'} mr-1">[${item.cat}]</span>${item.name}</span>
+              <span class="font-black ${rem <= 0 ? 'text-rose-600' : 'text-amber-700'} shrink-0 ml-1">${rem <= 0 ? '售罄' : `${item.price} 幣`}</span>
+            </div>
+          `;
+        }).join('');
       } else {
         shopBox.classList.add('hidden');
       }
@@ -4796,7 +4917,9 @@
     // =========================================================================
     function renderAdminView() {
       renderAdminSettlementPanel();
-      const wantedIds = getWantedTeamIds();
+      const activeWanted = getActiveWantedAlert();
+      const wantedIds = activeWanted ? activeWanted.teamIds : [];
+      const wantedRemSec = activeWanted ? Math.ceil(Math.max(0, activeWanted.endAt - Date.now()) / 1000) : 0;
       const teamsGrid = document.getElementById('admin-teams-grid');
       teamsGrid.innerHTML = '';
 
@@ -4833,7 +4956,7 @@
                 <span class="w-8 h-8 rounded-xl ${team.colorBg} text-white font-black text-sm flex items-center justify-center shadow-xs">${team.short}</span>
                 <span class="font-black text-slate-900">${team.name}</span>
               </div>
-              ${isWanted ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">🚨 通緝犯</span>' : ''}
+              ${isWanted ? `<span class="wanted-countdown-badge px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">🚨 通緝犯 ${formatTime(wantedRemSec)}</span>` : ''}
             </div>
 
             <div class="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-1.5">
@@ -4861,13 +4984,29 @@
                 <button type="button" data-coin-team="${team.id}" data-coin-delta="1" class="py-1 rounded-lg bg-white hover:bg-emerald-50 border border-amber-300 text-emerald-700 text-xs font-black transition">+1</button>
                 <button type="button" data-coin-team="${team.id}" data-coin-delta="5" class="py-1 rounded-lg bg-white hover:bg-emerald-50 border border-amber-300 text-emerald-700 text-xs font-black transition">+5</button>
               </div>
-              <div class="pt-1.5 border-t border-amber-200/80 space-y-1">
-                <div class="text-[10px] font-extrabold text-violet-800">➕ 中控發放／新增卡牌給 ${team.name}</div>
-                <div class="flex items-center gap-1">
-                  <select data-admin-add-card-select="${team.id}" class="flex-1 min-w-0 text-[11px] font-bold bg-white border border-violet-300 rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500">
-                    ${CARDS.map(c => `<option value="${c.id}">[${c.cat}] ${c.name}</option>`).join('')}
-                  </select>
-                  <button type="button" data-admin-add-card-btn="${team.id}" class="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black shrink-0 transition">發卡</button>
+              <div class="pt-1.5 border-t border-amber-200/80 space-y-1.5">
+                <div class="space-y-1">
+                  <div class="text-[10px] font-extrabold text-violet-800">➕ 中控發放／新增卡牌給 ${team.name}</div>
+                  <div class="flex items-center gap-1">
+                    <select data-admin-add-card-select="${team.id}" class="flex-1 min-w-0 text-[11px] font-bold bg-white border border-violet-300 rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500">
+                      ${CARDS.map(c => `<option value="${c.id}">[${c.cat}] ${c.name}</option>`).join('')}
+                    </select>
+                    <button type="button" data-admin-add-card-btn="${team.id}" class="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black shrink-0 transition">發卡</button>
+                  </div>
+                </div>
+                <div class="space-y-1">
+                  <div class="text-[10px] font-extrabold text-rose-800">🗑️ 中控移除／刪除 ${team.name} 手牌</div>
+                  <div class="flex items-center gap-1">
+                    <select data-admin-remove-card-select="${team.id}" ${team.cards.length === 0 ? 'disabled' : ''} class="flex-1 min-w-0 text-[11px] font-bold bg-white border border-rose-300 rounded-lg px-2 py-1 text-slate-800 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                      ${team.cards.length === 0
+                        ? '<option value="">（目前無持有手牌）</option>'
+                        : team.cards.map((cid, idx) => {
+                            const c = getCardDef(cid);
+                            return `<option value="${idx}">#${idx + 1} [${c ? c.cat : ''}] ${c ? c.name : cid}</option>`;
+                          }).join('')}
+                    </select>
+                    <button type="button" data-admin-remove-card-btn="${team.id}" ${team.cards.length === 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-[11px] font-black shrink-0 transition">刪卡</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -4960,6 +5099,24 @@
           saveState();
           renderAdminView();
           showToast(`已發放【${def.name}】給 ${team.name}`, 'emerald');
+        });
+      });
+
+      teamsGrid.querySelectorAll('[data-admin-remove-card-btn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const teamId = parseInt(btn.dataset.adminRemoveCardBtn, 10);
+          const team = getTeamById(teamId);
+          const sel = teamsGrid.querySelector(`[data-admin-remove-card-select="${teamId}"]`);
+          if (!team || !sel || team.cards.length === 0) return;
+          const idx = parseInt(sel.value, 10);
+          if (isNaN(idx) || idx < 0 || idx >= team.cards.length) return;
+          const [removedCid] = team.cards.splice(idx, 1);
+          const def = getCardDef(removedCid);
+          const cardName = def ? def.name : removedCid;
+          addLog(`🗑️ [中控刪卡] 已移除 ${team.name} 的【${cardName}】（剩餘 ${team.cards.length} 張）`);
+          saveState();
+          renderAdminView();
+          showToast(`已從 ${team.name} 移除【${cardName}】`, 'rose');
         });
       });
 
@@ -5716,13 +5873,13 @@
       });
 
       document.getElementById('btn-admin-wanted').addEventListener('click', () => {
-        const ids = getWantedTeamIds();
+        const ids = triggerWantedAlert('中控台');
         const names = ids.map(id => getTeamById(id).name).join('、');
         const coins = getTeamById(ids[0]).coins;
-        addLog(`🚨 [中控通緝令] 目前通緝犯：${names}（持有 ${coins} 枚金幣），5 分鐘內經過可搶 2 幣`);
+        addLog(`🚨 [中控通緝令] 啟動 2 分鐘通緝！通緝犯：${names}（持有 ${coins} 枚金幣），2 分鐘內經過可搶 2 幣`);
         saveState();
-        renderLogs();
-        showToast(`🚨 目前通緝犯：${names}（${coins} 枚金幣）`, 'rose');
+        renderAdminView();
+        showToast(`🚨 已發動 2 分鐘通緝令！通緝犯：${names}（${coins} 枚金幣）`, 'rose');
       });
 
       document.getElementById('btn-admin-clear-roster').addEventListener('click', () => {
@@ -5758,6 +5915,7 @@
         state.adminCalls = [];
         state.settlement = createDefaultSettlement();
         state.queueSeq = 0;
+        state.wantedAlert = null;
         saveState();
         renderGlobalTimerUI();
         renderAdminView();

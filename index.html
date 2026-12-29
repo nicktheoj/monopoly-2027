@@ -862,8 +862,8 @@
             <button id="btn-gt-end" type="button" class="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-black transition">
               ⏹ 結束計時
             </button>
-            <button id="btn-gt-reset" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs sm:text-sm font-bold transition">
-              🔄 重設時間
+            <button id="btn-gt-reset" type="button" title="重設總計時並自動回復各小隊起點設置、清空地產與更新成就紀錄" class="px-3.5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs sm:text-sm font-bold transition">
+              🔄 重設時間（回復起點）
             </button>
           </div>
 
@@ -2069,12 +2069,22 @@
       gt.status = 'not_started';
       gt.remainingMs = gt.defaultMs;
       gt.endAt = null;
-      addLog(`🔄 [總計時] 中控台重設總計時為 ${formatTime(Math.ceil(gt.defaultMs / 1000))}（尚未開始）`);
+
+      // 自動回復各小隊起點設置（起始機場、50金幣、4張起始卡、解除鎖定）並清空成就紀錄與結算狀態
+      state.teams = JSON.parse(JSON.stringify(DEFAULT_TEAMS));
+      state.owners = {};
+      state.history = [];
+      state.shopShelf = createDefaultShopShelf();
+      state.stationLive = {};
+      state.prisonPendingTask = null;
+      state.settlement = createDefaultSettlement();
+
+      addLog(`🔄 [重設開局] 中控台已重設總計時為 ${formatTime(Math.ceil(gt.defaultMs / 1000))}，並自動回復各小隊起點設置、地產歸屬與成就紀錄`);
       saveState();
       syncStationTimerWithGlobal();
       renderGlobalTimerUI();
       renderActiveViewOnly();
-      showToast(`🔄 已重設總計時為 ${Math.round(gt.defaultMs / 60000)} 分鐘`, 'slate');
+      showToast(`🔄 已重設總計時為 ${Math.round(gt.defaultMs / 60000)} 分鐘，並回復起點設置與成就紀錄`, 'emerald');
     }
 
     function adminAdjustGlobalTimer(deltaSec) {

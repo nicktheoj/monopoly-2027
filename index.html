@@ -3,10 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f172a" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="manifest.json" />
   <title>2027 返服大富翁 — 隊輔・關主・總控台操作系統</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -69,6 +65,10 @@
       border-radius: 9999px;
     }
   </style>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="2027大富翁" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Toast Banner -->
@@ -304,6 +304,22 @@
         </div>
 
         <span id="status-lock-pill" class="hidden px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-black">🔒 等待本格結束</span>
+      </section>
+
+      <!-- Post-Game Personal Achievement & Final Ranking Panel (Leader View) -->
+      <section id="leader-settlement-panel" class="hidden rounded-2xl shadow-lg border-2 border-amber-300 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">🏆</span>
+            <div>
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">2027 返服大富翁・遊戲結算報告</div>
+              <h2 id="leader-settle-title" class="text-lg sm:text-xl font-black text-white">本隊最終排名與成就達成</h2>
+            </div>
+          </div>
+          <span id="leader-settle-status-pill" class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">結算中</span>
+        </div>
+
+        <div id="leader-settle-body" class="space-y-3"></div>
       </section>
 
       <!-- Other Teams Public Info Strip (NO cards info!) -->
@@ -864,6 +880,37 @@
         </div>
       </section>
 
+      <!-- Mario Party-Style Post-Game Achievement Settlement Panel (Admin Only) -->
+      <section id="admin-settlement-panel" class="bg-white rounded-2xl shadow-sm border-2 border-amber-300 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-sm sm:text-base font-black text-slate-900">🏆 結算成就頒獎台（每達成 1 項 +3 金幣）</h3>
+              <span id="admin-settle-badge" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-black">尚未結算</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">遊戲結束後可像馬力歐派對一樣「逐一揭曉 8 項官方成就」並自動發放 +3 金幣，揭曉完成後各隊輔將同步看到自己隊的成就與最終排名。</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-settle-start" type="button" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-xs transition">
+              🎉 開始逐一揭曉成就
+            </button>
+            <button id="btn-settle-next" type="button" class="hidden px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-black shadow-xs transition">
+              ✨ 揭曉下一項成就
+            </button>
+            <button id="btn-settle-all" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs transition">
+              ⚡ 一鍵全部揭曉並結算
+            </button>
+            <button id="btn-settle-undo" type="button" class="hidden px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 text-xs font-bold transition">
+              ↩ 取消結算並退回金幣
+            </button>
+          </div>
+        </div>
+
+        <div id="admin-settle-spotlight" class="hidden rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-indigo-50 border-2 border-amber-300 p-4"></div>
+
+        <div id="admin-settle-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+      </section>
+
       <!-- Multi-Device Real-Time Cloud Sync Panel (Firebase Realtime Database) -->
       <section class="bg-white rounded-2xl shadow-sm border-2 border-sky-200 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1062,13 +1109,8 @@
           <div id="locked-cards-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
 
-        <!-- Add Card (e.g. bought from shop / lottery reward) -->
-        <div class="pt-3 border-t border-slate-200 space-y-2">
-          <div class="text-xs font-extrabold text-slate-600">➕ 新增獲得的卡牌（雜貨店購買或彩票中獎取得）</div>
-          <div class="flex items-center gap-2">
-            <select id="add-card-select" class="flex-1 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500"></select>
-            <button id="btn-add-card-confirm" type="button" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black shrink-0 transition">加入手牌</button>
-          </div>
+        <div class="pt-3 border-t border-slate-200 text-[11px] font-semibold text-slate-500">
+          💡 卡牌取得方式：踩到「機會／命運」格抽卡、於雜貨店購買、彩票行中獎，或由「總控台」手動發放。
         </div>
       </div>
     </div>
@@ -1211,12 +1253,68 @@
       tax:           { bar: 'bg-zinc-600',    badge: 'bg-zinc-200 text-zinc-900',       border: 'border-zinc-300' }
     };
 
+    function createDefaultTeamStats() {
+      return { jailCount: 0, lotteryMissCount: 0, cardUseCount: 0, taskWinCount: 0 };
+    }
+
     const DEFAULT_TEAMS = [
-      { id: 1, name: '第一小隊', short: '1', pos: 7,  coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, colorBg: 'bg-blue-600',    colorRing: 'ring-blue-400',    colorSoft: 'bg-blue-50 border-blue-300 text-blue-900' },
-      { id: 2, name: '第二小隊', short: '2', pos: 15, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, colorBg: 'bg-rose-600',    colorRing: 'ring-rose-400',    colorSoft: 'bg-rose-50 border-rose-300 text-rose-900' },
-      { id: 3, name: '第三小隊', short: '3', pos: 21, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, colorBg: 'bg-emerald-600', colorRing: 'ring-emerald-400', colorSoft: 'bg-emerald-50 border-emerald-300 text-emerald-900' },
-      { id: 4, name: '第四小隊', short: '4', pos: 26, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, colorBg: 'bg-amber-500',   colorRing: 'ring-amber-400',   colorSoft: 'bg-amber-50 border-amber-300 text-amber-900' }
+      { id: 1, name: '第一小隊', short: '1', pos: 7,  coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, stats: createDefaultTeamStats(), colorBg: 'bg-blue-600',    colorRing: 'ring-blue-400',    colorSoft: 'bg-blue-50 border-blue-300 text-blue-900' },
+      { id: 2, name: '第二小隊', short: '2', pos: 15, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, stats: createDefaultTeamStats(), colorBg: 'bg-rose-600',    colorRing: 'ring-rose-400',    colorSoft: 'bg-rose-50 border-rose-300 text-rose-900' },
+      { id: 3, name: '第三小隊', short: '3', pos: 21, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, stats: createDefaultTeamStats(), colorBg: 'bg-emerald-600', colorRing: 'ring-emerald-400', colorSoft: 'bg-emerald-50 border-emerald-300 text-emerald-900' },
+      { id: 4, name: '第四小隊', short: '4', pos: 26, coins: 50, cards: [...STARTING_CARDS], locked: null, hasMoved: false, turnTileActed: true, stats: createDefaultTeamStats(), colorBg: 'bg-amber-500',   colorRing: 'ring-amber-400',   colorSoft: 'bg-amber-50 border-amber-300 text-amber-900' }
     ];
+
+    const ACHIEVEMENT_REWARD_COINS = 3;
+    const OFFICIAL_ACHIEVEMENTS = [
+      { id: 'hometown',        name: '我的家鄉我做主',       icon: '🪷', desc: '擁有八卦山大佛',                   reward: ACHIEVEMENT_REWARD_COINS },
+      { id: 'taiwan_pride',    name: '台灣之光',             icon: '🇹🇼', desc: '擁有全部台灣地標（大佛、日月潭、101）', reward: ACHIEVEMENT_REWARD_COINS },
+      { id: 'card_tycoon',     name: '卡片暴發戶',           icon: '🃏', desc: '最後持有最多機會＆命運卡（平手皆算）', reward: ACHIEVEMENT_REWARD_COINS },
+      { id: 'wanted_prisoner', name: '模犯生／頭號通緝犯',   icon: '⛓️', desc: '進監獄最多次（平手皆算）',           reward: ACHIEVEMENT_REWARD_COINS },
+      { id: 'airport_tycoon',  name: '機場霸主',             icon: '✈️', desc: '擁有四座國際機場',                 reward: ACHIEVEMENT_REWARD_COINS },
+      { id: 'gambler_unlucky', name: '哪有賭徒天天輸',       icon: '🎟️', desc: '彩票共估最多次（平手皆算）',         reward: ACHIEVEMENT_REWARD_COINS },
+      { id: 'chosen_one',      name: '天選之人',             icon: '✨', desc: '使用最多次機會＆命運卡（平手皆算）',   reward: ACHIEVEMENT_REWARD_COINS },
+      { id: 'task_master',     name: '過關斬將',             icon: '🎯', desc: '完成最多任務（平手皆算）',           reward: ACHIEVEMENT_REWARD_COINS }
+    ];
+
+    function createDefaultSettlement() {
+      return {
+        active: false,
+        revealedCount: 0,
+        completed: false,
+        results: [],
+        awardedCoinMap: { 1: 0, 2: 0, 3: 0, 4: 0 }
+      };
+    }
+
+    function normalizeTeamStats(s) {
+      const base = createDefaultTeamStats();
+      if (!s || typeof s !== 'object') return base;
+      return {
+        jailCount: typeof s.jailCount === 'number' ? Math.max(0, s.jailCount) : 0,
+        lotteryMissCount: typeof s.lotteryMissCount === 'number' ? Math.max(0, s.lotteryMissCount) : 0,
+        cardUseCount: typeof s.cardUseCount === 'number' ? Math.max(0, s.cardUseCount) : 0,
+        taskWinCount: typeof s.taskWinCount === 'number' ? Math.max(0, s.taskWinCount) : 0
+      };
+    }
+
+    function normalizeSettlement(raw) {
+      const base = createDefaultSettlement();
+      if (!raw || typeof raw !== 'object') return base;
+      const awarded = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      if (raw.awardedCoinMap && typeof raw.awardedCoinMap === 'object') {
+        [1, 2, 3, 4].forEach(id => {
+          const v = raw.awardedCoinMap[id] ?? raw.awardedCoinMap[String(id)];
+          awarded[id] = typeof v === 'number' ? Math.max(0, v) : 0;
+        });
+      }
+      return {
+        active: Boolean(raw.active),
+        revealedCount: typeof raw.revealedCount === 'number' ? Math.max(0, Math.min(OFFICIAL_ACHIEVEMENTS.length, raw.revealedCount)) : 0,
+        completed: Boolean(raw.completed),
+        results: Array.isArray(raw.results) ? raw.results : [],
+        awardedCoinMap: awarded
+      };
+    }
 
     const RANK_REWARDS = [15, 12, 8, 5];
 
@@ -1254,7 +1352,7 @@
     // 網址直接填在下方引號中（例如 'https://my-camp-default-rtdb.asia-southeast1.firebasedatabase.app'）
     // 也可留空，之後由總控台輸入並複製專屬同步網址給大家！
     // =========================================================================
-    const DEFAULT_FIREBASE_DB_URL = 'https://monopoly-2027-default-rtdb.asia-southeast1.firebasedatabase.app/';
+    const DEFAULT_FIREBASE_DB_URL = '';
 
     const STORAGE_KEY = 'monopoly_2027_camp_state_v5';
     const CLOUD_URL_KEY = 'monopoly_2027_cloud_db_url';
@@ -1308,7 +1406,8 @@
       smMapExpanded: false,
       pendingCardUse: null,
       lottoQty: 1,
-      prisonPendingTask: null // { teamId, taskTileId }
+      prisonPendingTask: null, // { teamId, taskTileId }
+      settlement: createDefaultSettlement()
     };
 
     function loadState() {
@@ -1330,7 +1429,8 @@
             cards: Array.isArray(t.cards) ? t.cards : [...STARTING_CARDS],
             locked: t.locked || null,
             hasMoved: typeof t.hasMoved === 'boolean' ? t.hasMoved : (t.pos !== DEFAULT_TEAMS[i].pos),
-            turnTileActed: typeof t.turnTileActed === 'boolean' ? t.turnTileActed : true
+            turnTileActed: typeof t.turnTileActed === 'boolean' ? t.turnTileActed : true,
+            stats: normalizeTeamStats(t.stats)
           }));
         }
         if (parsed.owners && typeof parsed.owners === 'object') {
@@ -1362,6 +1462,9 @@
         if (Array.isArray(parsed.adminCalls)) {
           state.adminCalls = parsed.adminCalls.slice(0, 40);
         }
+        if (parsed.settlement && typeof parsed.settlement === 'object') {
+          state.settlement = normalizeSettlement(parsed.settlement);
+        }
       } catch (e) {
         // Ignore storage errors
       }
@@ -1378,7 +1481,8 @@
         gameTimer: state.gameTimer,
         shopShelf: state.shopShelf,
         stationLive: state.stationLive,
-        adminCalls: state.adminCalls.slice(0, 40)
+        adminCalls: state.adminCalls.slice(0, 40),
+        settlement: state.settlement
       };
     }
 
@@ -1395,7 +1499,8 @@
           cards: Array.isArray(t.cards) ? t.cards : [...STARTING_CARDS],
           locked: t.locked || null,
           hasMoved: typeof t.hasMoved === 'boolean' ? t.hasMoved : (t.pos !== DEFAULT_TEAMS[i].pos),
-          turnTileActed: typeof t.turnTileActed === 'boolean' ? t.turnTileActed : true
+          turnTileActed: typeof t.turnTileActed === 'boolean' ? t.turnTileActed : true,
+          stats: normalizeTeamStats(t.stats)
         }));
       }
       if (parsed.owners && typeof parsed.owners === 'object') {
@@ -1430,6 +1535,13 @@
       }
       if (Array.isArray(parsed.adminCalls)) {
         state.adminCalls = parsed.adminCalls.slice(0, 40);
+      } else if (parsed.adminCalls === null) {
+        state.adminCalls = [];
+      }
+      if (parsed.settlement && typeof parsed.settlement === 'object') {
+        state.settlement = normalizeSettlement(parsed.settlement);
+      } else if (parsed.settlement === null) {
+        state.settlement = createDefaultSettlement();
       }
     }
 
@@ -2417,6 +2529,9 @@
       team.hasMoved = true;
       team.turnTileActed = false;
       team.locked = getLockForTile(tile, team.id);
+      if (!team.stats) team.stats = createDefaultTeamStats();
+      const jailAdded = newPos === 16 ? 1 : 0;
+      if (jailAdded) team.stats.jailCount += 1;
       if (team.locked && team.locked.mode === 'station' && (tile.timerSec || tile.wordbank)) {
         state.stationLive[tile.id] = {
           running: false,
@@ -2444,6 +2559,7 @@
         prevHasMoved,
         prevTurnTileActed,
         startBonusGiven: passedWithoutLanding ? 3 : 0,
+        jailAdded,
         newPos,
         steps: n,
         dir
@@ -2487,6 +2603,9 @@
       team.turnTileActed = typeof last.prevTurnTileActed === 'boolean' ? last.prevTurnTileActed : true;
       if (last.startBonusGiven) {
         team.coins = Math.max(0, team.coins - last.startBonusGiven);
+      }
+      if (last.jailAdded && team.stats) {
+        team.stats.jailCount = Math.max(0, team.stats.jailCount - last.jailAdded);
       }
       state.inspectedTileId = last.prevPos;
       addLog(`↩ 復原：${team.name} 退回第 ${last.prevPos} 格（${getTile(last.prevPos).name}）${last.startBonusGiven ? '（扣回經過起點 3 幣）' : ''}`);
@@ -3260,6 +3379,8 @@
       const p2 = p2El ? parseInt(p2El.value, 10) : null;
 
       team.cards.splice(cardIndex, 1);
+      if (!team.stats) team.stats = createDefaultTeamStats();
+      team.stats.cardUseCount += 1;
 
       if (cardId === 'f1') {
         // 乖寶寶貼紙 -> unlock prison immediately!
@@ -3323,6 +3444,8 @@
         if (targetTeam) {
           targetTeam.pos = 16;
           targetTeam.locked = { tileId: 16, mode: 'station' };
+          if (!targetTeam.stats) targetTeam.stats = createDefaultTeamStats();
+          targetTeam.stats.jailCount += 1;
           addLog(`🃏 ${team.name} 對 ${targetTeam.name} 使用【告老師】→ 送入第 16 格監獄並鎖定`);
           showToast(`⛓️ 已將 ${targetTeam.name} 送進監獄！`, 'rose');
         }
@@ -3533,8 +3656,390 @@
       document.getElementById('admin-move-log').innerHTML = html;
     }
 
+
+    // =========================================================================
+    // OFFICIAL 8 ACHIEVEMENTS & MARIO PARTY-STYLE SETTLEMENT ENGINE
+    // =========================================================================
+    function evaluateOfficialAchievements() {
+      const twLandmarkIds = TILES.filter(t => t.type === 'landmark_tw').map(t => t.id);
+      const airportIds = TILES.filter(t => t.type === 'airport').map(t => t.id);
+
+      function getTopTeamIds(metricFn) {
+        const vals = state.teams.map(t => ({ id: t.id, val: metricFn(t) }));
+        const maxVal = Math.max(...vals.map(v => v.val));
+        if (maxVal <= 0) return { winnerIds: [], maxVal: 0 };
+        return { winnerIds: vals.filter(v => v.val === maxVal).map(v => v.id), maxVal };
+      }
+
+      return OFFICIAL_ACHIEVEMENTS.map(ach => {
+        let winnerIds = [];
+        let detailText = '';
+
+        if (ach.id === 'hometown') {
+          const ownerId = state.owners[6];
+          winnerIds = ownerId ? [ownerId] : [];
+          detailText = ownerId ? `由 ${getTeamById(ownerId).name} 持有八卦山大佛` : '目前無人擁有八卦山大佛';
+        } else if (ach.id === 'taiwan_pride') {
+          winnerIds = state.teams
+            .filter(t => twLandmarkIds.every(tid => state.owners[tid] === t.id))
+            .map(t => t.id);
+          detailText = winnerIds.length
+            ? `集滿全部 ${twLandmarkIds.length} 座台灣地標`
+            : `尚無小隊集滿全部 ${twLandmarkIds.length} 座台灣地標`;
+        } else if (ach.id === 'card_tycoon') {
+          const res = getTopTeamIds(t => (t.cards || []).length);
+          winnerIds = res.winnerIds;
+          detailText = res.maxVal > 0 ? `最高持有 ${res.maxVal} 張卡牌` : '目前各隊皆無手牌';
+        } else if (ach.id === 'wanted_prisoner') {
+          const res = getTopTeamIds(t => (t.stats && t.stats.jailCount) || 0);
+          winnerIds = res.winnerIds;
+          detailText = res.maxVal > 0 ? `最高進監獄 ${res.maxVal} 次` : '目前無人進過監獄';
+        } else if (ach.id === 'airport_tycoon') {
+          winnerIds = state.teams
+            .filter(t => airportIds.every(tid => state.owners[tid] === t.id))
+            .map(t => t.id);
+          detailText = winnerIds.length
+            ? '集滿四座國際機場（桃園、杜拜、倫敦、洛杉磯）'
+            : '尚無小隊擁有全部 4 座國際機場';
+        } else if (ach.id === 'gambler_unlucky') {
+          const res = getTopTeamIds(t => (t.stats && t.stats.lotteryMissCount) || 0);
+          winnerIds = res.winnerIds;
+          detailText = res.maxVal > 0 ? `最高共估 ${res.maxVal} 張彩票` : '目前無彩票共估紀錄';
+        } else if (ach.id === 'chosen_one') {
+          const res = getTopTeamIds(t => (t.stats && t.stats.cardUseCount) || 0);
+          winnerIds = res.winnerIds;
+          detailText = res.maxVal > 0 ? `最高使用 ${res.maxVal} 次機會／命運卡` : '目前無用卡紀錄';
+        } else if (ach.id === 'task_master') {
+          const res = getTopTeamIds(t => (t.stats && t.stats.taskWinCount) || 0);
+          winnerIds = res.winnerIds;
+          detailText = res.maxVal > 0 ? `最高完成 ${res.maxVal} 次任務` : '目前無任務過關紀錄';
+        }
+
+        return {
+          id: ach.id,
+          name: ach.name,
+          icon: ach.icon,
+          desc: ach.desc,
+          reward: ach.reward,
+          winnerIds,
+          detailText
+        };
+      });
+    }
+
+    function getRankedTeamsWithTies() {
+      const list = state.teams
+        .map(t => ({ team: t, stats: getTeamStats(t.id) }))
+        .sort((a, b) => b.stats.totalAssets - a.stats.totalAssets || b.team.coins - a.team.coins || a.team.id - b.team.id);
+
+      let prevAssets = null;
+      let currentRank = 1;
+      return list.map((item, idx) => {
+        if (prevAssets !== null && item.stats.totalAssets < prevAssets) {
+          currentRank = idx + 1;
+        }
+        prevAssets = item.stats.totalAssets;
+        const isTied = list.filter(x => x.stats.totalAssets === item.stats.totalAssets).length > 1;
+        return {
+          ...item,
+          rank: currentRank,
+          isTied,
+          rankReward: RANK_REWARDS[currentRank - 1] || 0
+        };
+      });
+    }
+
+    function startAchievementSettlement(revealAllImmediately) {
+      if (state.gameTimer.status !== 'ended') {
+        state.gameTimer.remainingMs = 0;
+        state.gameTimer.endAt = null;
+        state.gameTimer.status = 'ended';
+      }
+      if (!state.settlement || !state.settlement.active) {
+        state.settlement = {
+          active: true,
+          revealedCount: 0,
+          completed: false,
+          results: evaluateOfficialAchievements(),
+          awardedCoinMap: { 1: 0, 2: 0, 3: 0, 4: 0 }
+        };
+        addLog('🏆 [遊戲結算] 總控台已啟動成就結算頒獎儀式！');
+      }
+      if (revealAllImmediately) {
+        while (state.settlement.revealedCount < state.settlement.results.length) {
+          revealNextAchievementInternal();
+        }
+        state.settlement.completed = true;
+        addLog('🎉 [結算完成] 全部 8 項成就已揭曉並發放完畢，各隊輔已同步顯示最終排名與成就！');
+        showToast('🏆 已揭曉全部 8 項成就並完成最終結算！', 'emerald');
+      } else {
+        revealNextAchievementInternal();
+      }
+      saveState();
+      syncStationTimerWithGlobal();
+      renderGlobalTimerUI();
+      renderActiveViewOnly();
+    }
+
+    function revealNextAchievementInternal() {
+      const s = state.settlement;
+      if (!s || !s.active || s.revealedCount >= s.results.length) return null;
+      const ach = s.results[s.revealedCount];
+      s.revealedCount += 1;
+
+      if (ach.winnerIds && ach.winnerIds.length > 0) {
+        ach.winnerIds.forEach(tid => {
+          const team = getTeamById(tid);
+          if (team) {
+            team.coins += ach.reward;
+            s.awardedCoinMap[tid] = (s.awardedCoinMap[tid] || 0) + ach.reward;
+          }
+        });
+        const names = ach.winnerIds.map(id => getTeamById(id).name).join('、');
+        addLog(`🏅 [成就揭曉 ${s.revealedCount}/${s.results.length}] 【${ach.name}】→ ${names} 各獲得 +${ach.reward} 枚金幣（${ach.detailText}）`);
+      } else {
+        addLog(`🏅 [成就揭曉 ${s.revealedCount}/${s.results.length}] 【${ach.name}】→ 本場從缺（${ach.detailText}）`);
+      }
+
+      if (s.revealedCount >= s.results.length) {
+        s.completed = true;
+      }
+      return ach;
+    }
+
+    function revealNextAchievementStep() {
+      if (!state.settlement || !state.settlement.active) {
+        startAchievementSettlement(false);
+        return;
+      }
+      const ach = revealNextAchievementInternal();
+      if (ach) {
+        const names = ach.winnerIds.length
+          ? ach.winnerIds.map(id => getTeamById(id).name).join('、') + ` +${ach.reward} 幣！`
+          : '本場從缺';
+        showToast(`${ach.icon} 【${ach.name}】${names}`, ach.winnerIds.length ? 'emerald' : 'slate');
+      }
+      saveState();
+      renderActiveViewOnly();
+    }
+
+    function undoAchievementSettlement() {
+      const s = state.settlement;
+      if (!s || !s.active) return;
+      [1, 2, 3, 4].forEach(tid => {
+        const refund = s.awardedCoinMap[tid] || 0;
+        const team = getTeamById(tid);
+        if (team && refund > 0) {
+          team.coins = Math.max(0, team.coins - refund);
+        }
+      });
+      state.settlement = createDefaultSettlement();
+      addLog('↩ [取消結算] 總控台已取消結算並退回所有已發放的成就金幣');
+      saveState();
+      renderActiveViewOnly();
+      showToast('已取消結算並退回成就金幣', 'amber');
+    }
+
+    function renderAdminSettlementPanel() {
+      const s = state.settlement || createDefaultSettlement();
+      const badge = document.getElementById('admin-settle-badge');
+      const btnStart = document.getElementById('btn-settle-start');
+      const btnNext = document.getElementById('btn-settle-next');
+      const btnAll = document.getElementById('btn-settle-all');
+      const btnUndo = document.getElementById('btn-settle-undo');
+      const spotlight = document.getElementById('admin-settle-spotlight');
+      const grid = document.getElementById('admin-settle-grid');
+      if (!grid) return;
+
+      const list = s.active && s.results.length ? s.results : evaluateOfficialAchievements();
+
+      if (!s.active) {
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-black';
+        badge.textContent = '尚未結算（即時預覽）';
+        btnStart.classList.remove('hidden');
+        btnNext.classList.add('hidden');
+        btnAll.classList.remove('hidden');
+        btnUndo.classList.add('hidden');
+        spotlight.classList.add('hidden');
+      } else if (!s.completed) {
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-black';
+        badge.textContent = `🎉 頒獎進行中（${s.revealedCount} / ${list.length}）`;
+        btnStart.classList.add('hidden');
+        btnNext.classList.remove('hidden');
+        btnNext.textContent = `✨ 揭曉第 ${s.revealedCount + 1} / ${list.length} 項成就`;
+        btnAll.classList.remove('hidden');
+        btnUndo.classList.remove('hidden');
+        spotlight.classList.remove('hidden');
+      } else {
+        badge.className = 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black';
+        badge.textContent = '✅ 結算完成（已發放成就金幣）';
+        btnStart.classList.add('hidden');
+        btnNext.classList.add('hidden');
+        btnAll.classList.add('hidden');
+        btnUndo.classList.remove('hidden');
+        spotlight.classList.remove('hidden');
+      }
+
+      if (s.active && s.revealedCount > 0) {
+        const latest = list[s.revealedCount - 1];
+        const winnersHtml = latest.winnerIds.length
+          ? latest.winnerIds.map(id => {
+              const t = getTeamById(id);
+              return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl ${t.colorBg} text-white text-xs font-black shadow-xs">${t.name} +${latest.reward} 幣</span>`;
+            }).join('')
+          : '<span class="px-2.5 py-1 rounded-xl bg-slate-200 text-slate-600 text-xs font-black">本場無人達成（從缺）</span>';
+        spotlight.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-amber-400 text-slate-950 text-2xl flex items-center justify-center shadow-sm shrink-0">${latest.icon}</div>
+              <div>
+                <div class="text-[11px] font-black text-amber-800 uppercase">最新揭曉成就（第 ${s.revealedCount} / ${list.length} 項）</div>
+                <div class="text-base sm:text-lg font-black text-slate-900">${latest.name}</div>
+                <div class="text-xs font-semibold text-slate-600">${latest.desc}・${latest.detailText}</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">${winnersHtml}</div>
+          </div>
+        `;
+      }
+
+      grid.innerHTML = list.map((ach, idx) => {
+        const isRevealed = s.active && idx < s.revealedCount;
+        const isPendingReveal = s.active && idx >= s.revealedCount;
+        const cardStyle = isRevealed
+          ? 'bg-amber-50/70 border-amber-300 shadow-xs'
+          : isPendingReveal
+            ? 'bg-slate-50 border-dashed border-slate-300 opacity-75'
+            : 'bg-slate-50/70 border-slate-200';
+        const winnersBadges = isPendingReveal
+          ? '<span class="text-[11px] font-extrabold text-slate-400">🔒 等待揭曉...</span>'
+          : ach.winnerIds.length > 0
+            ? ach.winnerIds.map(id => {
+                const t = getTeamById(id);
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg ${t.colorBg} text-white text-[11px] font-black">${t.short}隊 ${isRevealed ? `+${ach.reward}` : '領先'}</span>`;
+              }).join('')
+            : '<span class="text-[11px] font-bold text-slate-400">目前從缺</span>';
+
+        return `
+          <div class="rounded-xl border-2 ${cardStyle} p-3 flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-black text-slate-900">${idx + 1}. ${ach.icon} ${ach.name}</span>
+                <span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-black shrink-0">+${ach.reward} 幣</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">${ach.desc}</p>
+            </div>
+            <div class="space-y-1 pt-1.5 border-t border-slate-200/70">
+              <div class="flex flex-wrap items-center gap-1">${winnersBadges}</div>
+              ${isPendingReveal ? '' : `<div class="text-[10px] font-semibold text-slate-500">${ach.detailText}</div>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLeaderSettlementPanel(team) {
+      const panel = document.getElementById('leader-settlement-panel');
+      const titleEl = document.getElementById('leader-settle-title');
+      const pillEl = document.getElementById('leader-settle-status-pill');
+      const bodyEl = document.getElementById('leader-settle-body');
+      if (!panel || !bodyEl || !team) return;
+
+      const s = state.settlement || createDefaultSettlement();
+      const isEnded = state.gameTimer && state.gameTimer.status === 'ended';
+
+      if (!isEnded && !s.active) {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      const ranked = getRankedTeamsWithTies();
+      const myRankEntry = ranked.find(r => r.team.id === team.id);
+      const medal = myRankEntry.rank === 1 ? '🥇' : myRankEntry.rank === 2 ? '🥈' : myRankEntry.rank === 3 ? '🥉' : '🏅';
+      const rankLabel = `第 ${myRankEntry.rank} 名${myRankEntry.isTied ? '（並列）' : ''}`;
+
+      if (!s.active) {
+        titleEl.textContent = `${team.name}・遊戲時間已結束`;
+        pillEl.className = 'px-3 py-1 rounded-full bg-rose-500 text-white text-xs font-black';
+        pillEl.textContent = '⏳ 等待總控台揭曉成就';
+        bodyEl.innerHTML = `
+          <div class="rounded-xl bg-white/10 border border-white/15 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-amber-200">目前暫定排名（尚未加上成就金幣）</div>
+              <div class="text-2xl font-black text-white mt-0.5">${medal} ${rankLabel}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-slate-300 font-bold">目前總資產</div>
+              <div class="text-2xl font-black text-amber-300">${myRankEntry.stats.totalAssets} 幣</div>
+              <div class="text-[11px] text-slate-300">現金 ${team.coins} ＋ 房產 ${myRankEntry.stats.propValue}</div>
+            </div>
+          </div>
+          <p class="text-xs text-slate-300 font-semibold">總控台啟動成就結算後，這裡會即時顯示本隊獲得的成就與最終名次！</p>
+        `;
+        return;
+      }
+
+      const revealedList = s.results.slice(0, s.revealedCount);
+      const myWins = revealedList.filter(ach => Array.isArray(ach.winnerIds) && ach.winnerIds.includes(team.id));
+      const myBonusCoins = s.awardedCoinMap[team.id] || 0;
+
+      if (!s.completed) {
+        titleEl.textContent = `${team.name}・成就揭曉中！`;
+        pillEl.className = 'px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black';
+        pillEl.textContent = `🎉 已揭曉 ${s.revealedCount} / ${s.results.length} 項`;
+      } else {
+        titleEl.textContent = `${team.name}・最終結算成績`;
+        pillEl.className = 'px-3 py-1 rounded-full bg-emerald-400 text-slate-950 text-xs font-black';
+        pillEl.textContent = '✅ 結算完成';
+      }
+
+      const winsHtml = myWins.length > 0
+        ? myWins.map(ach => `
+            <div class="rounded-xl bg-amber-400/15 border border-amber-300/50 p-3 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-xl shrink-0">${ach.icon}</span>
+                <div class="min-w-0">
+                  <div class="text-sm font-black text-amber-200">${ach.name}</div>
+                  <div class="text-[11px] text-slate-200 truncate">${ach.desc}（${ach.detailText}）</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-black shrink-0">+${ach.reward} 幣</span>
+            </div>
+          `).join('')
+        : `<div class="rounded-xl bg-white/5 border border-white/10 p-3 text-xs font-semibold text-slate-300">
+            ${s.completed ? '本隊本場未達成額外成就，辛苦了！期待下次再戰 💪' : '目前揭曉的成就尚未命中本隊，繼續期待下一項揭曉！'}
+          </div>`;
+
+      bodyEl.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl bg-white/10 border border-amber-300/40 p-3.5 text-center">
+            <div class="text-[11px] font-bold text-amber-200">${s.completed ? '本隊最終排名' : '本隊目前排名'}</div>
+            <div class="text-2xl sm:text-3xl font-black text-white mt-1">${medal} ${rankLabel}</div>
+            <div class="text-[11px] font-bold text-emerald-300 mt-1">名次獎勵 +${myRankEntry.rankReward} 幣</div>
+          </div>
+          <div class="rounded-xl bg-white/10 border border-white/15 p-3.5 text-center">
+            <div class="text-[11px] font-bold text-slate-300">本隊最終總資產</div>
+            <div class="text-2xl sm:text-3xl font-black text-amber-300 mt-1">${myRankEntry.stats.totalAssets} 幣</div>
+            <div class="text-[11px] text-slate-300 mt-1">現金 ${team.coins} ＋ 房產 ${myRankEntry.stats.propValue}</div>
+          </div>
+          <div class="rounded-xl bg-white/10 border border-white/15 p-3.5 text-center">
+            <div class="text-[11px] font-bold text-slate-300">本隊達成成就</div>
+            <div class="text-2xl sm:text-3xl font-black text-emerald-300 mt-1">${myWins.length} 項</div>
+            <div class="text-[11px] font-bold text-amber-300 mt-1">成就加分 +${myBonusCoins} 幣</div>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold text-amber-200">🏅 本隊達成的成就清單</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${winsHtml}</div>
+        </div>
+      `;
+    }
+
     function renderLeaderView() {
       renderLeaderStatusBar();
+      renderLeaderSettlementPanel(getMyLeaderTeam());
       renderOtherTeamsStrip();
       renderMovementPanel();
       renderTileInspector();
@@ -3684,6 +4189,8 @@
       const net = prizeCoins - cost;
       team.coins = Math.max(0, team.coins + net);
       wonCards.forEach(cid => team.cards.push(cid));
+      if (!team.stats) team.stats = createDefaultTeamStats();
+      team.stats.lotteryMissCount += misses;
 
       const totalBought = alreadyBought + qty;
       team.locked.lottoBought = totalBought;
@@ -3782,6 +4289,8 @@
       if (tile.type === 'task') {
         if (wasPrisonTask) {
           if (passedTask) {
+            if (!team.stats) team.stats = createDefaultTeamStats();
+            team.stats.taskWinCount += 1;
             addLog(`🎉 [監獄任務成功出獄] ${team.name} 通過第 ${tile.id} 格「${tile.name}」，順利出獄並放行移動`);
             showToast(`🎉 ${team.name} 監獄任務成功，已直接出獄放行！`, 'emerald');
           } else {
@@ -3791,6 +4300,8 @@
           }
         } else if (passedTask) {
           team.coins += 4;
+          if (!team.stats) team.stats = createDefaultTeamStats();
+          team.stats.taskWinCount += 1;
           addLog(`✅ [關主放行] ${team.name} 通過第 ${tile.id} 格「${tile.name}」，獲得 4 枚金幣並解鎖移動`);
           showToast(`${team.name} 過關 +4 幣，已放行移動！`, 'emerald');
         } else {
@@ -4049,6 +4560,7 @@
     // 10. Admin (總控台) View Rendering
     // =========================================================================
     function renderAdminView() {
+      renderAdminSettlementPanel();
       const wantedIds = getWantedTeamIds();
       const teamsGrid = document.getElementById('admin-teams-grid');
       teamsGrid.innerHTML = '';
@@ -4110,21 +4622,38 @@
                 <button type="button" data-coin-team="${team.id}" data-coin-delta="1" class="py-1 rounded-lg bg-white hover:bg-emerald-50 border border-amber-300 text-emerald-700 text-xs font-black transition">+1</button>
                 <button type="button" data-coin-team="${team.id}" data-coin-delta="5" class="py-1 rounded-lg bg-white hover:bg-emerald-50 border border-amber-300 text-emerald-700 text-xs font-black transition">+5</button>
               </div>
+              <div class="pt-1.5 border-t border-amber-200/80 space-y-1">
+                <div class="text-[10px] font-extrabold text-violet-800">➕ 中控發放／新增卡牌給 ${team.name}</div>
+                <div class="flex items-center gap-1">
+                  <select data-admin-add-card-select="${team.id}" class="flex-1 min-w-0 text-[11px] font-bold bg-white border border-violet-300 rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500">
+                    ${CARDS.map(c => `<option value="${c.id}">[${c.cat}] ${c.name}</option>`).join('')}
+                  </select>
+                  <button type="button" data-admin-add-card-btn="${team.id}" class="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-black shrink-0 transition">發卡</button>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100 text-center">
-            <div class="rounded-lg bg-slate-50 p-1.5">
-              <div class="text-[10px] text-slate-400 font-bold">地標/機場</div>
-              <div class="text-xs font-black text-slate-800">${stats.landmarks} / ${stats.airports}</div>
+          <div class="space-y-1.5 pt-2 border-t border-slate-100">
+            <div class="grid grid-cols-3 gap-1.5 text-center">
+              <div class="rounded-lg bg-slate-50 p-1.5">
+                <div class="text-[10px] text-slate-400 font-bold">地標/機場</div>
+                <div class="text-xs font-black text-slate-800">${stats.landmarks} / ${stats.airports}</div>
+              </div>
+              <div class="rounded-lg bg-slate-50 p-1.5">
+                <div class="text-[10px] text-slate-400 font-bold">稅收 2+n</div>
+                <div class="text-xs font-black text-rose-600">${stats.taxDue} 幣</div>
+              </div>
+              <div class="rounded-lg bg-slate-50 p-1.5">
+                <div class="text-[10px] text-slate-400 font-bold">總資產</div>
+                <div class="text-xs font-black text-indigo-700">${stats.totalAssets} 幣</div>
+              </div>
             </div>
-            <div class="rounded-lg bg-slate-50 p-1.5">
-              <div class="text-[10px] text-slate-400 font-bold">稅收 2+n</div>
-              <div class="text-xs font-black text-rose-600">${stats.taxDue} 幣</div>
-            </div>
-            <div class="rounded-lg bg-slate-50 p-1.5">
-              <div class="text-[10px] text-slate-400 font-bold">總資產</div>
-              <div class="text-xs font-black text-indigo-700">${stats.totalAssets} 幣</div>
+            <div class="text-[10px] font-bold text-slate-500 bg-slate-50 rounded-lg px-2 py-1 flex items-center justify-between">
+              <span>⛓️獄 ${(team.stats && team.stats.jailCount) || 0}</span>
+              <span>🎟️共估 ${(team.stats && team.stats.lotteryMissCount) || 0}</span>
+              <span>✨用卡 ${(team.stats && team.stats.cardUseCount) || 0}</span>
+              <span>🎯過關 ${(team.stats && team.stats.taskWinCount) || 0}</span>
             </div>
           </div>
         `;
@@ -4154,6 +4683,10 @@
           team.hasMoved = true;
           team.turnTileActed = false;
           team.locked = getLockForTile(getTile(newPos), team.id);
+          if (newPos === 16 && prevPos !== 16) {
+            if (!team.stats) team.stats = createDefaultTeamStats();
+            team.stats.jailCount += 1;
+          }
           addLog(`[中控調度] ${team.name}：第 ${prevPos} 格 → 第 ${newPos} 格（${getTile(newPos).name}）`);
           saveState();
           renderAdminView();
@@ -4171,6 +4704,23 @@
           addLog(`[中控金幣] ${team.name} ${delta > 0 ? '+' : ''}${delta} 幣（目前 ${team.coins} 幣）`);
           saveState();
           renderAdminView();
+        });
+      });
+
+      teamsGrid.querySelectorAll('[data-admin-add-card-btn]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const teamId = parseInt(btn.dataset.adminAddCardBtn, 10);
+          const team = getTeamById(teamId);
+          const sel = teamsGrid.querySelector(`[data-admin-add-card-select="${teamId}"]`);
+          if (!team || !sel) return;
+          const cid = sel.value;
+          const def = getCardDef(cid);
+          if (!def) return;
+          team.cards.push(cid);
+          addLog(`➕ [中控發卡] 已發放【${def.name}】給 ${team.name}（目前持有 ${team.cards.length} 張）`);
+          saveState();
+          renderAdminView();
+          showToast(`已發放【${def.name}】給 ${team.name}`, 'emerald');
         });
       });
 
@@ -4244,23 +4794,21 @@
 
       // Live Ranking
       const rankingEl = document.getElementById('admin-ranking-list');
-      const ranked = state.teams
-        .map(t => ({ team: t, stats: getTeamStats(t.id) }))
-        .sort((a, b) => b.stats.totalAssets - a.stats.totalAssets);
+      const ranked = getRankedTeamsWithTies();
 
-      rankingEl.innerHTML = ranked.map((item, idx) => `
+      rankingEl.innerHTML = ranked.map(item => `
         <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
           <div class="flex items-center gap-2.5">
-            <span class="w-6 h-6 rounded-full ${idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'} font-black text-xs flex items-center justify-center">${idx + 1}</span>
+            <span class="w-6 h-6 rounded-full ${item.rank === 1 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'} font-black text-xs flex items-center justify-center">${item.rank}</span>
             <span class="w-6 h-6 rounded-lg ${item.team.colorBg} text-white font-black text-xs flex items-center justify-center">${item.team.short}</span>
             <div>
-              <div class="text-xs font-black text-slate-900">${item.team.name}</div>
+              <div class="text-xs font-black text-slate-900">${item.team.name}${item.isTied ? ' <span class="text-[10px] text-amber-700">（並列）</span>' : ''}</div>
               <div class="text-[10px] text-slate-500">現金 ${item.team.coins} ＋ 房產 ${item.stats.propValue}</div>
             </div>
           </div>
           <div class="text-right">
             <div class="text-sm font-black text-indigo-700">${item.stats.totalAssets} 幣</div>
-            <div class="text-[10px] font-bold text-amber-700">名次獎勵 +${RANK_REWARDS[idx]} 幣</div>
+            <div class="text-[10px] font-bold text-amber-700">名次獎勵 +${item.rankReward} 幣</div>
           </div>
         </div>
       `).join('');
@@ -4611,13 +5159,7 @@
       loadState();
       buildLoginOptions();
 
-      const addCardSelect = document.getElementById('add-card-select');
-      CARDS.forEach(c => {
-        const opt = document.createElement('option');
-        opt.value = c.id;
-        opt.textContent = `[${c.cat}卡] ${c.name}（雜貨店 ${c.price} 幣）`;
-        addCardSelect.appendChild(opt);
-      });
+      // Manual card granting has been moved to Admin Dashboard
 
       // Step 1: Profile Form
       document.getElementById('login-profile-form').addEventListener('submit', (e) => {
@@ -4740,20 +5282,7 @@
         document.getElementById('card-action-panel').classList.add('hidden');
       });
       document.getElementById('btn-confirm-card-action').addEventListener('click', confirmCardUse);
-      document.getElementById('btn-add-card-confirm').addEventListener('click', () => {
-        if (!isGameRunning()) { showToast(getGameTimerMeta().toastMsg, 'rose'); return; }
-        const cid = document.getElementById('add-card-select').value;
-        const def = getCardDef(cid);
-        if (!def) return;
-        const team = getMyLeaderTeam();
-        team.cards.push(cid);
-        addLog(`➕ ${team.name} 獲得卡牌【${def.name}】`);
-        saveState();
-        renderLeaderStatusBar();
-        renderCardsModal();
-        renderLogs();
-        showToast(`已將「${def.name}」加入 ${team.name} 手牌`, 'emerald');
-      });
+      // Manual card add listener moved to Admin Dashboard
 
       // Dice 1-6 (Leader)
       document.querySelectorAll('.dice-btn').forEach(btn => {
@@ -4819,6 +5348,8 @@
             const targetTeam = waiting[0];
             const wasPrisonTask = Boolean(targetTeam.locked && targetTeam.locked.isPrisonTask);
             if (!wasPrisonTask) targetTeam.coins += 4;
+            if (!targetTeam.stats) targetTeam.stats = createDefaultTeamStats();
+            targetTeam.stats.taskWinCount += 1;
             targetTeam.locked = null;
             state.smWordScore = 0;
             stopTimer('過關・已自動放行');
@@ -4913,6 +5444,10 @@
       document.getElementById('btn-gt-start').addEventListener('click', adminStartGlobalTimer);
       document.getElementById('btn-gt-pause').addEventListener('click', adminPauseGlobalTimer);
       document.getElementById('btn-gt-end').addEventListener('click', adminEndGlobalTimer);
+      document.getElementById('btn-settle-start').addEventListener('click', () => startAchievementSettlement(false));
+      document.getElementById('btn-settle-next').addEventListener('click', revealNextAchievementStep);
+      document.getElementById('btn-settle-all').addEventListener('click', () => startAchievementSettlement(true));
+      document.getElementById('btn-settle-undo').addEventListener('click', undoAchievementSettlement);
       document.getElementById('btn-gt-reset').addEventListener('click', adminResetGlobalTimer);
       document.querySelectorAll('.gt-delta-btn').forEach(btn => {
         btn.addEventListener('click', () => adminAdjustGlobalTimer(parseInt(btn.dataset.gtDelta, 10)));
@@ -4976,6 +5511,7 @@
         state.shopShelf = createDefaultShopShelf();
         state.stationLive = {};
         state.adminCalls = [];
+        state.settlement = createDefaultSettlement();
         saveState();
         renderGlobalTimerUI();
         renderAdminView();

@@ -1,9 +1,9 @@
 {
-  "name": "2027 返服大富翁操作系統",
-  "short_name": "返服大富翁",
+  "name": "2027 返服大富翁 — 營隊即時控制台",
+  "short_name": "2027大富翁",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
-  "lang": "zh-Hant"
+  "lang": "zh-TW"
 }

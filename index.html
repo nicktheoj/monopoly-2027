@@ -68,7 +68,7 @@
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="2027大富翁" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Toast Banner -->
@@ -1340,8 +1340,8 @@
       if (tile.type === 'fate')   return { tileId: tile.id, mode: 'fate' };
       if (tile.type === 'start')  return { tileId: tile.id, mode: 'start' };
       if (tile.type === 'tax')    return { tileId: tile.id, mode: 'tax' };
-      // task, lottery, shop, prison -> station lock (auto-released when station action completes)
-      return { tileId: tile.id, mode: 'station', lottoBought: 0 };
+      // task, lottery, shop, prison -> station lock with FIFO queue order
+      return { tileId: tile.id, mode: 'station', lottoBought: 0, queueSeq: nextQueueSeq(), queuedAt: Date.now() };
     }
 
     // =========================================================================
@@ -1352,7 +1352,7 @@
     // 網址直接填在下方引號中（例如 'https://my-camp-default-rtdb.asia-southeast1.firebasedatabase.app'）
     // 也可留空，之後由總控台輸入並複製專屬同步網址給大家！
     // =========================================================================
-    const DEFAULT_FIREBASE_DB_URL = '';
+    const DEFAULT_FIREBASE_DB_URL = 'https://monopoly-2027-default-rtdb.asia-southeast1.firebasedatabase.app/';
 
     const STORAGE_KEY = 'monopoly_2027_camp_state_v5';
     const CLOUD_URL_KEY = 'monopoly_2027_cloud_db_url';
@@ -1376,13 +1376,40 @@
       };
     }
 
+    const SHOP_MAX_PER_CARD = 2;
+
     function createDefaultShopShelf() {
       return {
         slots: ['c1', 'c2', 'f2', 'f7'],
         soldFlags: [false, false, false, false],
+        soldCounts: {},
         refreshCount: 0,
         needsRestock: true
       };
+    }
+
+    function normalizeSoldCounts(raw) {
+      const out = {};
+      if (raw && typeof raw === 'object') {
+        Object.keys(raw).forEach(cid => {
+          const v = parseInt(raw[cid], 10);
+          if (!isNaN(v) && v > 0) out[cid] = Math.min(SHOP_MAX_PER_CARD, v);
+        });
+      }
+      return out;
+    }
+
+    function getShopCardSoldCount(cid) {
+      return (state.shopShelf && state.shopShelf.soldCounts && state.shopShelf.soldCounts[cid]) || 0;
+    }
+
+    function getShopCardRemaining(cid) {
+      return Math.max(0, SHOP_MAX_PER_CARD - getShopCardSoldCount(cid));
+    }
+
+    function nextQueueSeq() {
+      state.queueSeq = (typeof state.queueSeq === 'number' ? state.queueSeq : 0) + 1;
+      return state.queueSeq;
     }
 
     let state = {
@@ -1407,7 +1434,8 @@
       pendingCardUse: null,
       lottoQty: 1,
       prisonPendingTask: null, // { teamId, taskTileId }
-      settlement: createDefaultSettlement()
+      settlement: createDefaultSettlement(),
+      queueSeq: 0
     };
 
     function loadState() {
@@ -1452,6 +1480,7 @@
             slots: parsed.shopShelf.slots,
             soldFlags: Array.isArray(parsed.shopShelf.soldFlags) && parsed.shopShelf.soldFlags.length === 4
               ? parsed.shopShelf.soldFlags : [false, false, false, false],
+            soldCounts: normalizeSoldCounts(parsed.shopShelf.soldCounts),
             refreshCount: typeof parsed.shopShelf.refreshCount === 'number' ? parsed.shopShelf.refreshCount : 0,
             needsRestock: Boolean(parsed.shopShelf.needsRestock)
           };
@@ -1464,6 +1493,9 @@
         }
         if (parsed.settlement && typeof parsed.settlement === 'object') {
           state.settlement = normalizeSettlement(parsed.settlement);
+        }
+        if (typeof parsed.queueSeq === 'number' && parsed.queueSeq >= 0) {
+          state.queueSeq = parsed.queueSeq;
         }
       } catch (e) {
         // Ignore storage errors
@@ -1482,7 +1514,8 @@
         shopShelf: state.shopShelf,
         stationLive: state.stationLive,
         adminCalls: state.adminCalls.slice(0, 40),
-        settlement: state.settlement
+        settlement: state.settlement,
+        queueSeq: state.queueSeq || 0
       };
     }
 
@@ -1524,6 +1557,7 @@
           slots: parsed.shopShelf.slots,
           soldFlags: Array.isArray(parsed.shopShelf.soldFlags) && parsed.shopShelf.soldFlags.length === 4
             ? parsed.shopShelf.soldFlags : [false, false, false, false],
+          soldCounts: normalizeSoldCounts(parsed.shopShelf.soldCounts),
           refreshCount: typeof parsed.shopShelf.refreshCount === 'number' ? parsed.shopShelf.refreshCount : 0,
           needsRestock: Boolean(parsed.shopShelf.needsRestock)
         };
@@ -1542,6 +1576,9 @@
         state.settlement = normalizeSettlement(parsed.settlement);
       } else if (parsed.settlement === null) {
         state.settlement = createDefaultSettlement();
+      }
+      if (typeof parsed.queueSeq === 'number' && parsed.queueSeq >= 0) {
+        state.queueSeq = parsed.queueSeq;
       }
     }
 
@@ -1928,7 +1965,74 @@
     }
 
     function getWaitingTeamsAtStation(tileId) {
-      return state.teams.filter(t => t.pos === tileId && t.locked && t.locked.mode === 'station');
+      return state.teams
+        .filter(t => t.pos === tileId && t.locked && t.locked.mode === 'station')
+        .sort((a, b) => {
+          const qa = (a.locked && (a.locked.queueSeq || a.locked.queuedAt)) || 0;
+          const qb = (b.locked && (b.locked.queueSeq || b.locked.queuedAt)) || 0;
+          if (qa !== qb) return qa - qb;
+          return a.id - b.id;
+        });
+    }
+
+    function getTeamStationQueueInfo(team) {
+      if (!team || !team.locked || team.locked.mode !== 'station') {
+        return { index: -1, total: 0, activeTeam: null, waitingTeams: [] };
+      }
+      const waitingTeams = getWaitingTeamsAtStation(team.pos);
+      const index = waitingTeams.findIndex(t => t.id === team.id);
+      return {
+        index,
+        total: waitingTeams.length,
+        activeTeam: waitingTeams[0] || null,
+        waitingTeams
+      };
+    }
+
+    function resetStationRoundForNextTeam(tileId) {
+      const tile = getTile(tileId);
+      if (!tile) return;
+      state.stationLive[tileId] = {
+        running: false,
+        remainingMs: (tile.timerSec || 0) * 1000,
+        endAt: null,
+        statusText: '準備就緒',
+        pausedByGlobal: false,
+        currentWord: '',
+        wordScore: 0
+      };
+      if (tile.isShop) {
+        state.shopShelf.needsRestock = true;
+        state.shopShelf.refreshCount = 0;
+      }
+      if (state.session && state.session.role === 'station' && state.session.tileId === tileId) {
+        state.smWordScore = 0;
+        const wbScoreEl = document.getElementById('sm-wb-score');
+        if (wbScoreEl) wbScoreEl.textContent = '0';
+        const wbWordEl = document.getElementById('sm-wb-word');
+        if (wbWordEl) wbWordEl.textContent = '點擊下方抽題';
+        if (tile.timerSec) {
+          configureStationTimer(tile, true);
+        }
+      }
+    }
+
+    function promoteTeamToFrontOfQueue(teamId) {
+      if (!isGameRunning()) {
+        showToast(getGameTimerMeta().toastMsg, 'rose');
+        return;
+      }
+      const team = getTeamById(teamId);
+      if (!team || !team.locked || team.locked.mode !== 'station') return;
+      const waiting = getWaitingTeamsAtStation(team.pos);
+      if (waiting.length <= 1 || waiting[0].id === team.id) return;
+      const minSeq = Math.min(...waiting.map(t => (t.locked && t.locked.queueSeq) || 0));
+      team.locked.queueSeq = minSeq - 1;
+      resetStationRoundForNextTeam(team.pos);
+      addLog(`⏭ [隊列調整] 關主已將 ${team.name} 提前叫號至第 1 順位（第 ${team.pos} 格「${getTile(team.pos).name}」）`);
+      saveState();
+      renderStationView();
+      showToast(`⏭ 已將 ${team.name} 提前至第 1 順位！`, 'blue');
     }
 
     function isStationActionable(tileId) {
@@ -2078,6 +2182,7 @@
       state.stationLive = {};
       state.prisonPendingTask = null;
       state.settlement = createDefaultSettlement();
+      state.queueSeq = 0;
 
       addLog(`🔄 [重設開局] 中控台已重設總計時為 ${formatTime(Math.ceil(gt.defaultMs / 1000))}，並自動回復各小隊起點設置、地產歸屬與成就紀錄`);
       saveState();
@@ -2176,7 +2281,8 @@
       const tile = getTile(team.pos);
       const syncBox = document.getElementById('lock-station-sync-box');
       if (!syncBox) return;
-      const showSync = Boolean(team.locked && team.locked.mode === 'station' && (tile.timerSec || tile.wordbank));
+      const qInfo = getTeamStationQueueInfo(team);
+      const showSync = Boolean(team.locked && team.locked.mode === 'station' && qInfo.index === 0 && (tile.timerSec || tile.wordbank));
       if (!showSync) {
         syncBox.classList.add('hidden');
         return;
@@ -2348,19 +2454,22 @@
             const tile = getTile(state.session.tileId);
             const waiting = getWaitingTeamsAtStation(tile.id);
             if (waiting.length > 0) {
-              waiting.forEach(t => {
-                const wasPrisonTask = Boolean(t.locked && t.locked.isPrisonTask);
-                t.locked = null;
-                if (tile.type === 'prison') {
-                  addLog(`⏰ [監獄期滿自動放行] ${t.name} 等待 5 分鐘結束，已自動出獄並解鎖移動`);
-                } else if (wasPrisonTask) {
-                  t.coins = Math.max(0, t.coins - 5);
-                  addLog(`⏰ [監獄任務失敗] ${t.name} 於第 ${tile.id} 格「${tile.name}」限時未過關，扣除 5 枚金幣並放行出獄（餘額 ${t.coins} 幣）`);
-                } else {
-                  addLog(`⏰ [任務時間到自動放行] ${t.name} 於第 ${tile.id} 格「${tile.name}」限時結束，已自動放行移動`);
-                }
-              });
-              state.smWordScore = 0;
+              const t = waiting[0];
+              const wasPrisonTask = Boolean(t.locked && t.locked.isPrisonTask);
+              t.locked = null;
+              if (tile.type === 'prison') {
+                addLog(`⏰ [監獄期滿自動放行] ${t.name} 等待 5 分鐘結束，已自動出獄並解鎖移動`);
+              } else if (wasPrisonTask) {
+                t.coins = Math.max(0, t.coins - 5);
+                addLog(`⏰ [監獄任務失敗] ${t.name} 於第 ${tile.id} 格「${tile.name}」限時未過關，扣除 5 枚金幣並放行出獄（餘額 ${t.coins} 幣）`);
+              } else {
+                addLog(`⏰ [任務時間到自動放行] ${t.name} 於第 ${tile.id} 格「${tile.name}」限時結束，已自動放行移動`);
+              }
+              resetStationRoundForNextTeam(tile.id);
+              const nextWaiting = getWaitingTeamsAtStation(tile.id);
+              if (nextWaiting.length > 0) {
+                showToast(`⏰ ${t.name} 已放行！下一隊 ${nextWaiting[0].name} 自動遞補為第 1 順位`, 'blue');
+              }
               saveState();
               renderStationView();
               showToast(`⏰ 時間到！已自動放行 ${waiting.map(t => t.name).join('、')}`, 'amber');
@@ -2913,30 +3022,50 @@
           titleEl.textContent = `🏠 回到自家有主地「${tile.name}」— 已暫停移動`;
           descEl.textContent = '請於上方地產區領取自家獎勵 (+1 幣) 或選擇機場飛航後，即可結束本格並解除移動鎖定。';
         } else if (tile.isShop) {
-          titleEl.textContent = '🏪 抵達第 24 格「雜貨店」— 選購卡牌（無購買上限）';
-          descEl.textContent = '店主抽 4 張卡牌輸入上架後即可選購，或花 2 枚金幣請店主重新抽 4 張更新貨架；買完按下方「離開雜貨店」即直接放行。';
-          shopBoxLock.classList.remove('hidden');
-          renderLeaderShopShelf(team, running);
+          const qInfo = getTeamStationQueueInfo(team);
+          if (qInfo.index > 0) {
+            titleEl.textContent = `⏳ 抵達第 24 格「雜貨店」— 排隊等候中（第 ${qInfo.index + 1} 順位）`;
+            descEl.textContent = `目前由「${qInfo.activeTeam ? qInfo.activeTeam.name : '其他小隊'}」正在選購中，前方尚有 ${qInfo.index} 隊。待對方離開後將自動輪到本隊選購（每種卡片全場上限 ${SHOP_MAX_PER_CARD} 張）。`;
+          } else {
+            titleEl.textContent = `🏪 抵達第 24 格「雜貨店」— 選購卡牌（每種卡片上限 ${SHOP_MAX_PER_CARD} 張）`;
+            descEl.textContent = `店主抽 4 張卡牌輸入上架後即可選購，或花 2 枚金幣請店主重新抽 4 張更新貨架；每種卡片全場上限 ${SHOP_MAX_PER_CARD} 張，買完按下方「離開雜貨店」即直接放行。`;
+            shopBoxLock.classList.remove('hidden');
+            renderLeaderShopShelf(team, running);
+          }
         } else {
           // mode === 'station' (task, lottery, prison)
+          const qInfo = getTeamStationQueueInfo(team);
           const isPrisonTask = Boolean(team.locked && team.locked.isPrisonTask);
-          titleEl.textContent = isPrisonTask
-            ? `⛓️ 監獄出獄挑戰：第 ${tile.id} 格「${tile.name}」`
-            : `🔒 已停留於第 ${tile.id} 格「${tile.name}」— 進行中`;
-          descEl.textContent = tile.type === 'prison'
-            ? '進監獄期間禁止移動。可等待 5 分鐘倒數結束、請監獄關主抽任務挑戰出獄、使用「乖寶寶貼紙」，或直接繳交 5 枚金幣出獄放行。'
-            : tile.type === 'lottery'
-              ? `目前停留於彩票行（本輪已購 ${team.locked.lottoBought || 0} / 3 張）。由關主輸入開獎結果，購滿 3 張或結算放行後將自動解鎖移動。`
-              : isPrisonTask
-                ? `本隊正在進行監獄出獄任務「${tile.name}」：過關即免費出獄放行，失敗或逾時將扣除 5 枚金幣後放行。`
-                : `目前禁止移動，請進行「${tile.name}」任務，過關或計時結束後將自動放行移動。`;
-          if (tile.type === 'prison') {
-            prisonBoxLock.classList.remove('hidden');
-            const bailBtn = document.getElementById('btn-leader-prison-bail');
-            bailBtn.disabled = !running || team.coins < 5;
-            bailBtn.textContent = team.coins < 5
-              ? `💸 金幣不足（持有 ${team.coins} 幣，需 5 枚金幣才可直接出獄）`
-              : '💸 直接繳交 5 枚金幣出獄並放行';
+          if (qInfo.index > 0) {
+            titleEl.textContent = `⏳ 第 ${tile.id} 格「${tile.name}」— 排隊等候中（第 ${qInfo.index + 1} 順位）`;
+            descEl.textContent = `目前由「${qInfo.activeTeam ? qInfo.activeTeam.name : '其他小隊'}」正在進行本關，前方尚有 ${qInfo.index} 隊。請先稍候，待對方結束放行後將自動輪到本隊並同步關卡計時與題目！`;
+            if (tile.type === 'prison') {
+              prisonBoxLock.classList.remove('hidden');
+              const bailBtn = document.getElementById('btn-leader-prison-bail');
+              bailBtn.disabled = !running || team.coins < 5;
+              bailBtn.textContent = team.coins < 5
+                ? `💸 金幣不足（持有 ${team.coins} 幣，需 5 枚金幣才可直接出獄）`
+                : '💸 直接繳交 5 枚金幣出獄並放行（免排隊）';
+            }
+          } else {
+            titleEl.textContent = isPrisonTask
+              ? `⛓️ 監獄出獄挑戰：第 ${tile.id} 格「${tile.name}」`
+              : `🔒 已停留於第 ${tile.id} 格「${tile.name}」— 進行中${qInfo.total > 1 ? `（第 1 順位・後方 ${qInfo.total - 1} 隊排隊）` : ''}`;
+            descEl.textContent = tile.type === 'prison'
+              ? '進監獄期間禁止移動。可等待 5 分鐘倒數結束、請監獄關主抽任務挑戰出獄、使用「乖寶寶貼紙」，或直接繳交 5 枚金幣出獄放行。'
+              : tile.type === 'lottery'
+                ? `目前停留於彩票行（本輪已購 ${team.locked.lottoBought || 0} / 3 張）。由關主輸入開獎結果，購滿 3 張或結算放行後將自動解鎖移動。`
+                : isPrisonTask
+                  ? `本隊正在進行監獄出獄任務「${tile.name}」：過關即免費出獄放行，失敗或逾時將扣除 5 枚金幣後放行。`
+                  : `目前禁止移動，請進行「${tile.name}」任務，過關或計時結束後將自動放行移動。`;
+            if (tile.type === 'prison') {
+              prisonBoxLock.classList.remove('hidden');
+              const bailBtn = document.getElementById('btn-leader-prison-bail');
+              bailBtn.disabled = !running || team.coins < 5;
+              bailBtn.textContent = team.coins < 5
+                ? `💸 金幣不足（持有 ${team.coins} 幣，需 5 枚金幣才可直接出獄）`
+                : '💸 直接繳交 5 枚金幣出獄並放行';
+            }
           }
           renderLeaderSyncedStationUI();
         }
@@ -3122,10 +3251,15 @@
         showToast(`${team.name} 金幣不足 5 枚（目前 ${team.coins} 幣），無法直接繳費出獄！`, 'rose');
         return;
       }
+      const wasFront = getTeamStationQueueInfo(team).index === 0;
+      const prevTileId = team.pos;
       team.coins -= 5;
       team.locked = null;
       if (state.prisonPendingTask && state.prisonPendingTask.teamId === team.id) {
         state.prisonPendingTask = null;
+      }
+      if (wasFront) {
+        resetStationRoundForNextTeam(prevTileId);
       }
       addLog(`💸 [監獄繳費放行] ${team.name} 繳交 5 枚金幣直接出獄並解除移動鎖定（${sourceLabel}｜餘額 ${team.coins} 幣）`);
       saveState();
@@ -3136,6 +3270,11 @@
     function buyShopSlotForTeam(team, slotIdx) {
       if (!isGameRunning()) {
         showToast(getGameTimerMeta().toastMsg, 'rose');
+        return;
+      }
+      const qInfo = getTeamStationQueueInfo(team);
+      if (qInfo.index > 0) {
+        showToast(`⏳ ${team.name} 目前排隊第 ${qInfo.index + 1} 順位，請等前方隊伍完成！`, 'amber');
         return;
       }
       if (state.shopShelf.needsRestock) {
@@ -3149,22 +3288,44 @@
       const cid = state.shopShelf.slots[slotIdx];
       const def = getCardDef(cid);
       if (!def) return;
+      const remain = getShopCardRemaining(cid);
+      if (remain <= 0) {
+        state.shopShelf.soldFlags[slotIdx] = true;
+        saveState();
+        renderActiveViewOnly();
+        showToast(`「${def.name}」已達雜貨店上限（${SHOP_MAX_PER_CARD}/${SHOP_MAX_PER_CARD} 張），已售罄！`, 'rose');
+        return;
+      }
       if (team.coins < def.price) {
         showToast(`${team.name} 金幣不足（持有 ${team.coins} 幣，需 ${def.price} 幣）`, 'rose');
         return;
       }
       team.coins -= def.price;
       team.cards.push(cid);
+      if (!state.shopShelf.soldCounts) state.shopShelf.soldCounts = {};
+      const newSold = getShopCardSoldCount(cid) + 1;
+      state.shopShelf.soldCounts[cid] = newSold;
       state.shopShelf.soldFlags[slotIdx] = true;
-      addLog(`🏪 [雜貨店購買] ${team.name} 花費 ${def.price} 幣買下【${def.name}】（餘額 ${team.coins} 幣）`);
+      // If this card type just hit the 2-card cap, mark any duplicate slot on the shelf sold out too
+      if (newSold >= SHOP_MAX_PER_CARD) {
+        state.shopShelf.slots.forEach((slotCid, i) => {
+          if (slotCid === cid) state.shopShelf.soldFlags[i] = true;
+        });
+      }
+      addLog(`🏪 [雜貨店購買] ${team.name} 花費 ${def.price} 幣買下【${def.name}】（本店已售 ${newSold}/${SHOP_MAX_PER_CARD} 張｜餘額 ${team.coins} 幣）`);
       saveState();
       renderActiveViewOnly();
-      showToast(`已買下「${def.name}」（-${def.price} 幣）！`, 'emerald');
+      showToast(`已買下「${def.name}」（-${def.price} 幣｜本店剩 ${Math.max(0, SHOP_MAX_PER_CARD - newSold)}/${SHOP_MAX_PER_CARD} 張）！`, 'emerald');
     }
 
     function refreshShopShelfForTeam(team) {
       if (!isGameRunning()) {
         showToast(getGameTimerMeta().toastMsg, 'rose');
+        return;
+      }
+      const qInfo = getTeamStationQueueInfo(team);
+      if (qInfo.index > 0) {
+        showToast(`⏳ ${team.name} 目前排隊第 ${qInfo.index + 1} 順位，請等前方隊伍完成！`, 'amber');
         return;
       }
       if (team.coins < 2) {
@@ -3196,12 +3357,13 @@
         return;
       }
 
-      statusEl.textContent = `🏪 本輪架上 4 張卡牌（無購買上限・已刷新 ${state.shopShelf.refreshCount} 次）`;
+      statusEl.textContent = `🏪 本輪架上 4 張卡牌（每種卡片上限 ${SHOP_MAX_PER_CARD} 張・已刷新 ${state.shopShelf.refreshCount} 次）`;
       shelfEl.innerHTML = '';
       state.shopShelf.slots.forEach((cid, idx) => {
         const def = getCardDef(cid);
         if (!def) return;
-        const sold = state.shopShelf.soldFlags[idx];
+        const remain = getShopCardRemaining(cid);
+        const sold = state.shopShelf.soldFlags[idx] || remain <= 0;
         const canBuy = running && !sold && team.coins >= def.price;
         const item = document.createElement('div');
         item.className = `rounded-xl border p-2.5 flex items-center justify-between gap-2 ${sold ? 'bg-slate-100 border-slate-200 opacity-60' : 'bg-white border-amber-300'}`;
@@ -3211,10 +3373,10 @@
               <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${def.cat === '機會' ? 'bg-violet-100 text-violet-700' : 'bg-purple-100 text-purple-800'}">${def.cat}</span>
               <span class="text-xs font-black text-slate-900 truncate">${def.name}</span>
             </div>
-            <div class="text-[11px] font-bold text-amber-700 mt-0.5">售價 ${def.price} 枚金幣</div>
+            <div class="text-[11px] font-bold text-amber-700 mt-0.5">售價 ${def.price} 幣・<span class="${remain <= 0 ? 'text-rose-600' : 'text-slate-500'}">本店剩 ${remain}/${SHOP_MAX_PER_CARD} 張</span></div>
           </div>
           <button type="button" ${canBuy ? '' : 'disabled'} class="leader-buy-slot px-3 py-1.5 rounded-lg ${sold ? 'bg-slate-300 text-slate-600' : 'bg-amber-500 hover:bg-amber-600 text-slate-950'} disabled:opacity-50 disabled:cursor-not-allowed text-xs font-black shrink-0 transition">
-            ${sold ? '已購買' : '購買'}
+            ${remain <= 0 ? '已售罄' : (sold ? '已購買' : '購買')}
           </button>
         `;
         if (!sold) {
@@ -3453,7 +3615,7 @@
         const targetTeam = getTeamById(p1);
         if (targetTeam) {
           targetTeam.pos = 16;
-          targetTeam.locked = { tileId: 16, mode: 'station' };
+          targetTeam.locked = { tileId: 16, mode: 'station', queueSeq: nextQueueSeq(), queuedAt: Date.now() };
           if (!targetTeam.stats) targetTeam.stats = createDefaultTeamStats();
           targetTeam.stats.jailCount += 1;
           addLog(`🃏 ${team.name} 對 ${targetTeam.name} 使用【告老師】→ 送入第 16 格監獄並鎖定`);
@@ -4061,11 +4223,20 @@
     // 9. Station Master View Rendering (Auto-Release & 4-Card Shop)
     // =========================================================================
     function initShopSlotSelectors() {
-      const optsHtml = CARDS.map(c => `<option value="${c.id}">[${c.cat}] ${c.name}（${c.price} 幣）</option>`).join('');
+      const optsHtml = CARDS.map(c => {
+        const rem = getShopCardRemaining(c.id);
+        if (rem <= 0) {
+          return `<option value="${c.id}" disabled>[${c.cat}] ${c.name}（已達上限 ${SHOP_MAX_PER_CARD}/${SHOP_MAX_PER_CARD}・售罄）</option>`;
+        }
+        return `<option value="${c.id}">[${c.cat}] ${c.name}（${c.price} 幣｜剩 ${rem}/${SHOP_MAX_PER_CARD} 張）</option>`;
+      }).join('');
+      const firstAvail = (CARDS.find(c => getShopCardRemaining(c.id) > 0) || CARDS[0]).id;
       for (let i = 0; i < 4; i++) {
         const sel = document.getElementById(`shop-slot-${i}`);
-        if (sel && sel.options.length === 0) {
+        if (sel) {
+          const prevVal = sel.value || (state.shopShelf.slots && state.shopShelf.slots[i]) || firstAvail;
           sel.innerHTML = optsHtml;
+          sel.value = getShopCardRemaining(prevVal) > 0 ? prevVal : firstAvail;
         }
       }
     }
@@ -4075,6 +4246,20 @@
       const picked = [];
       for (let i = 0; i < 4; i++) {
         picked.push(document.getElementById(`shop-slot-${i}`).value);
+      }
+      const pickedCounts = {};
+      for (const cid of picked) {
+        pickedCounts[cid] = (pickedCounts[cid] || 0) + 1;
+      }
+      for (const cid of Object.keys(pickedCounts)) {
+        const sold = getShopCardSoldCount(cid);
+        const want = pickedCounts[cid];
+        if (sold + want > SHOP_MAX_PER_CARD) {
+          const def = getCardDef(cid);
+          const remain = Math.max(0, SHOP_MAX_PER_CARD - sold);
+          showToast(`⚠️「${def ? def.name : cid}」已售 ${sold}/${SHOP_MAX_PER_CARD} 張，本輪最多僅能再上架 ${remain} 張！`, 'rose');
+          return;
+        }
       }
       state.shopShelf.slots = picked;
       state.shopShelf.soldFlags = [false, false, false, false];
@@ -4267,22 +4452,21 @@
       const team = getTeamById(teamId);
       const taskTile = getTile(taskTileId);
       if (!team || !taskTile) return;
+      const wasFrontPrison = getTeamStationQueueInfo(team).index === 0;
+      const targetHadActiveTeam = getWaitingTeamsAtStation(taskTile.id).length > 0;
       team.pos = taskTile.id;
-      team.locked = { tileId: taskTile.id, mode: 'station', isPrisonTask: true };
-      state.stationLive[taskTile.id] = {
-        running: false,
-        remainingMs: (taskTile.timerSec || 0) * 1000,
-        endAt: null,
-        statusText: '準備就緒',
-        pausedByGlobal: false,
-        currentWord: '',
-        wordScore: 0
-      };
+      team.locked = { tileId: taskTile.id, mode: 'station', isPrisonTask: true, queueSeq: nextQueueSeq(), queuedAt: Date.now() };
+      if (!targetHadActiveTeam) {
+        resetStationRoundForNextTeam(taskTile.id);
+      }
+      if (wasFrontPrison) {
+        resetStationRoundForNextTeam(16);
+      }
       state.prisonPendingTask = null;
-      addLog(`⛓️ [監獄抽任務] ${team.name} 抽中第 ${taskTile.id} 格「${taskTile.name}」，已派往該任務關卡挑戰出獄`);
+      addLog(`⛓️ [監獄抽任務] ${team.name} 抽中第 ${taskTile.id} 格「${taskTile.name}」，已派往該任務關卡${targetHadActiveTeam ? '加入排隊隊列' : '挑戰出獄'}`);
       saveState();
       renderStationView();
-      showToast(`🚀 已將 ${team.name} 派往第 ${taskTile.id} 格「${taskTile.name}」挑戰出獄！`, 'blue');
+      showToast(`🚀 已將 ${team.name} 派往第 ${taskTile.id} 格「${taskTile.name}」${targetHadActiveTeam ? '（已排入隊列）' : '挑戰出獄'}！`, 'blue');
     }
 
     function releaseTeamFromStation(teamId, passedTask) {
@@ -4294,33 +4478,40 @@
       const tile = getTile(state.session.tileId);
       if (!team) return;
 
+      const wasFront = getTeamStationQueueInfo(team).index === 0;
       const wasPrisonTask = Boolean(team.locked && team.locked.isPrisonTask);
       team.locked = null;
+      if (wasFront) {
+        resetStationRoundForNextTeam(tile.id);
+      }
+      const nextWaiting = getWaitingTeamsAtStation(tile.id);
+      const nextHint = nextWaiting.length > 0 ? `｜下一隊：${nextWaiting[0].name}` : '';
+
       if (tile.type === 'task') {
         if (wasPrisonTask) {
           if (passedTask) {
             if (!team.stats) team.stats = createDefaultTeamStats();
             team.stats.taskWinCount += 1;
             addLog(`🎉 [監獄任務成功出獄] ${team.name} 通過第 ${tile.id} 格「${tile.name}」，順利出獄並放行移動`);
-            showToast(`🎉 ${team.name} 監獄任務成功，已直接出獄放行！`, 'emerald');
+            showToast(`🎉 ${team.name} 監獄任務成功，已直接出獄放行${nextHint}！`, 'emerald');
           } else {
             team.coins = Math.max(0, team.coins - 5);
             addLog(`💸 [監獄任務失敗] ${team.name} 挑戰「${tile.name}」未過關，扣除 5 枚金幣並放行（餘額 ${team.coins} 幣）`);
-            showToast(`💸 ${team.name} 監獄任務失敗，已扣 5 幣並放行移動`, 'rose');
+            showToast(`💸 ${team.name} 監獄任務失敗，已扣 5 幣並放行移動${nextHint}`, 'rose');
           }
         } else if (passedTask) {
           team.coins += 4;
           if (!team.stats) team.stats = createDefaultTeamStats();
           team.stats.taskWinCount += 1;
           addLog(`✅ [關主放行] ${team.name} 通過第 ${tile.id} 格「${tile.name}」，獲得 4 枚金幣並解鎖移動`);
-          showToast(`${team.name} 過關 +4 幣，已放行移動！`, 'emerald');
+          showToast(`${team.name} 過關 +4 幣，已放行移動${nextHint}！`, 'emerald');
         } else {
           addLog(`🔓 [關主放行] ${team.name} 結束第 ${tile.id} 格「${tile.name}」（未過關）並解鎖移動`);
-          showToast(`${team.name} 已結束本關並放行移動`, 'slate');
+          showToast(`${team.name} 已結束本關並放行移動${nextHint}`, 'slate');
         }
       } else {
         addLog(`🔓 [關主放行] ${team.name} 完成第 ${tile.id} 格「${tile.name}」並解鎖移動`);
-        showToast(`${team.name} 已放行移動！`, 'emerald');
+        showToast(`${team.name} 已放行移動${nextHint}！`, 'emerald');
       }
 
       saveState();
@@ -4340,45 +4531,79 @@
       document.getElementById('station-no-team-banner').classList.toggle('hidden', !running || waitingTeams.length > 0);
       document.getElementById('sm-tools-column').classList.toggle('opacity-60', !actionable && !tile.isShop);
 
-      document.getElementById('sm-waiting-count').textContent = `${waitingTeams.length} 隊等待中`;
+      document.getElementById('sm-waiting-count').textContent = waitingTeams.length === 0
+        ? '0 隊等待中'
+        : waitingTeams.length === 1
+          ? '1 隊進行中'
+          : `1 隊進行中・${waitingTeams.length - 1} 隊排隊中`;
       const waitList = document.getElementById('sm-waiting-list');
       if (waitingTeams.length === 0) {
         waitList.innerHTML = `<div class="rounded-xl bg-slate-50 border border-dashed border-slate-300 px-3.5 py-3 text-xs font-bold text-slate-400">目前沒有小隊停留在第 ${tile.id} 格「${tile.name}」，所有關卡工具已鎖定。</div>`;
       } else {
         waitList.innerHTML = '';
-        waitingTeams.forEach(t => {
-          const row = document.createElement('div');
-          row.className = 'rounded-xl bg-indigo-50 border border-indigo-200 p-3 flex flex-wrap items-center justify-between gap-2';
-          const disAttr = running ? '' : 'disabled';
-          const isPrisonTask = Boolean(t.locked && t.locked.isPrisonTask);
-          const btnsHtml = tile.type === 'task'
+        const activeTeam = waitingTeams[0];
+        const disAttr = running ? '' : 'disabled';
+        const isActivePrisonTask = Boolean(activeTeam.locked && activeTeam.locked.isPrisonTask);
+        const btnsHtml = tile.type === 'task'
+          ? `<div class="flex flex-wrap items-center gap-2">
+               <button type="button" data-release-pass="${activeTeam.id}" ${disAttr} class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-black transition">${isActivePrisonTask ? '✅ 挑戰成功・直接出獄' : '✅ 過關 (+4 幣) 並放行'}</button>
+               <button type="button" data-release-fail="${activeTeam.id}" ${disAttr} class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold transition">${isActivePrisonTask ? '❌ 失敗 (扣 5 幣) 並放行' : '未過關・結束放行'}</button>
+             </div>`
+          : tile.type === 'prison'
             ? `<div class="flex flex-wrap items-center gap-2">
-                 <button type="button" data-release-pass="${t.id}" ${disAttr} class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-black transition">${isPrisonTask ? '✅ 挑戰成功・直接出獄' : '✅ 過關 (+4 幣) 並放行'}</button>
-                 <button type="button" data-release-fail="${t.id}" ${disAttr} class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold transition">${isPrisonTask ? '❌ 失敗 (扣 5 幣) 並放行' : '未過關・結束放行'}</button>
+                 <button type="button" data-prison-bail="${activeTeam.id}" ${(!running || activeTeam.coins < 5) ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-slate-950 text-xs font-black transition">💸 收 5 幣直接放行</button>
+                 <button type="button" data-release-done="${activeTeam.id}" ${disAttr} class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-black transition">✅ 期滿結束放行</button>
                </div>`
-            : tile.type === 'prison'
-              ? `<div class="flex flex-wrap items-center gap-2">
-                   <button type="button" data-prison-bail="${t.id}" ${(!running || t.coins < 5) ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-slate-950 text-xs font-black transition">💸 收 5 幣直接放行</button>
-                   <button type="button" data-release-done="${t.id}" ${disAttr} class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-black transition">✅ 期滿結束放行</button>
-                 </div>`
-              : `<button type="button" data-release-done="${t.id}" ${disAttr} class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-black transition">✅ 結束本格並放行移動</button>`;
+            : `<button type="button" data-release-done="${activeTeam.id}" ${disAttr} class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-black transition">✅ 結束本格並放行移動</button>`;
 
-          row.innerHTML = `
-            <div class="flex items-center gap-2.5">
-              <span class="w-8 h-8 rounded-lg ${t.colorBg} text-white font-black text-sm flex items-center justify-center">${t.short}</span>
-              <div>
-                <div class="text-sm font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
-                  <span>${t.name}</span>
-                  <span class="text-xs font-bold text-amber-700">（💰 ${t.coins} 幣）</span>
-                  ${isPrisonTask ? '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 text-[10px] font-black">⛓️ 監獄出獄挑戰</span>' : ''}
-                </div>
-                <div class="text-[11px] font-semibold text-indigo-700">${running ? (isPrisonTask ? '監獄出獄挑戰中（成功免費出獄／失敗扣 5 幣）' : '目前停留於本關進行中') : '總計時靜止中・暫時禁止放行'}</div>
+        const activeRow = document.createElement('div');
+        activeRow.className = 'rounded-xl bg-indigo-50 border-2 border-indigo-400 p-3 flex flex-wrap items-center justify-between gap-2 shadow-xs';
+        activeRow.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg ${activeTeam.colorBg} text-white font-black text-sm flex items-center justify-center">${activeTeam.short}</span>
+            <div>
+              <div class="text-sm font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">🟢 進行中 #1</span>
+                <span>${activeTeam.name}</span>
+                <span class="text-xs font-bold text-amber-700">（💰 ${activeTeam.coins} 幣）</span>
+                ${isActivePrisonTask ? '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 text-[10px] font-black">⛓️ 監獄出獄挑戰</span>' : ''}
               </div>
+              <div class="text-[11px] font-semibold text-indigo-700 mt-0.5">${running ? (isActivePrisonTask ? '監獄出獄挑戰中（成功免費出獄／失敗扣 5 幣）' : '目前為第 1 順位・本關工具與計時皆對應本隊') : '總計時靜止中・暫時禁止放行'}</div>
             </div>
-            ${btnsHtml}
-          `;
-          waitList.appendChild(row);
-        });
+          </div>
+          ${btnsHtml}
+        `;
+        waitList.appendChild(activeRow);
+
+        if (waitingTeams.length > 1) {
+          const queueHeader = document.createElement('div');
+          queueHeader.className = 'pt-1.5 text-[11px] font-extrabold text-amber-800 flex items-center justify-between';
+          queueHeader.innerHTML = `<span>⏳ 排隊等候隊列（共 ${waitingTeams.length - 1} 隊，依抵達順序自動遞補避免重疊）</span>`;
+          waitList.appendChild(queueHeader);
+
+          waitingTeams.slice(1).forEach((t, idx) => {
+            const rank = idx + 2;
+            const isPrisonTask = Boolean(t.locked && t.locked.isPrisonTask);
+            const qRow = document.createElement('div');
+            qRow.className = 'rounded-xl bg-amber-50/80 border border-amber-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2';
+            qRow.innerHTML = `
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-amber-200 text-amber-900 text-[11px] font-black">排隊 #${rank}</span>
+                <span class="w-6 h-6 rounded-md ${t.colorBg} text-white font-black text-xs flex items-center justify-center">${t.short}</span>
+                <div>
+                  <div class="text-xs font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
+                    <span>${t.name}</span>
+                    <span class="text-[11px] font-bold text-amber-700">（💰 ${t.coins} 幣）</span>
+                    ${isPrisonTask ? '<span class="px-1.5 py-0.5 rounded-full bg-slate-800 text-amber-300 text-[10px] font-black">⛓️ 出獄挑戰</span>' : ''}
+                  </div>
+                  <div class="text-[10px] font-semibold text-amber-800">排隊等候中・待 ${activeTeam.name} 結束放行後自動遞補</div>
+                </div>
+              </div>
+              <button type="button" data-queue-promote="${t.id}" ${disAttr} class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-amber-900 text-[11px] font-black transition">⏭ 提前叫號</button>
+            `;
+            waitList.appendChild(qRow);
+          });
+        }
 
         waitList.querySelectorAll('[data-release-pass]').forEach(btn => {
           btn.addEventListener('click', () => releaseTeamFromStation(parseInt(btn.dataset.releasePass, 10), true));
@@ -4391,6 +4616,9 @@
         });
         waitList.querySelectorAll('[data-prison-bail]').forEach(btn => {
           btn.addEventListener('click', () => prisonBailOutTeam(parseInt(btn.dataset.prisonBail, 10), '監獄關主收取'));
+        });
+        waitList.querySelectorAll('[data-queue-promote]').forEach(btn => {
+          btn.addEventListener('click', () => promoteTeamToFrontOfQueue(parseInt(btn.dataset.queuePromote, 10)));
         });
       }
 
@@ -4442,10 +4670,9 @@
           lottoTeamSel.innerHTML = '<option value="">目前無等待小隊</option>';
           quotaInfo.textContent = '目前無小隊抵達彩票行（購滿 3 張將自動放行）';
         } else {
-          const prevVal = lottoTeamSel.value;
-          lottoTeamSel.innerHTML = waitingTeams.map(t => `<option value="${t.id}">${t.name}（持有 ${t.coins} 幣｜已購 ${t.locked.lottoBought || 0}/3 張）</option>`).join('');
-          if (waitingTeams.some(t => String(t.id) === prevVal)) lottoTeamSel.value = prevVal;
-          const activeT = waitingTeams.find(t => String(t.id) === lottoTeamSel.value) || waitingTeams[0];
+          const activeT = waitingTeams[0];
+          lottoTeamSel.innerHTML = `<option value="${activeT.id}">🟢 進行中 #1｜${activeT.name}（持有 ${activeT.coins} 幣｜已購 ${activeT.locked.lottoBought || 0}/3 張）</option>`;
+          lottoTeamSel.value = String(activeT.id);
           const bought = (activeT && activeT.locked && activeT.locked.lottoBought) || 0;
           const remain = Math.max(1, 3 - bought);
           quotaInfo.textContent = `${activeT.name} 本輪已購 ${bought} / 3 張，最多可再購 ${remain} 張（達 3 張自動放行）`;
@@ -4467,23 +4694,20 @@
       if (tile.isShop) {
         shopCard.classList.remove('hidden');
         initShopSlotSelectors();
-        for (let i = 0; i < 4; i++) {
-          const sel = document.getElementById(`shop-slot-${i}`);
-          if (sel && state.shopShelf.slots[i]) sel.value = state.shopShelf.slots[i];
-        }
-        document.getElementById('sm-shop-refresh-badge').textContent = `本輪已刷新 ${state.shopShelf.refreshCount} 次`;
+        document.getElementById('sm-shop-refresh-badge').textContent = `每種卡上限 ${SHOP_MAX_PER_CARD} 張・本輪已刷新 ${state.shopShelf.refreshCount} 次`;
         document.getElementById('sm-shop-restock-alert').classList.toggle('hidden', !state.shopShelf.needsRestock || state.shopShelf.refreshCount === 0);
 
         const shelfList = document.getElementById('sm-shop-shelf-list');
         if (state.shopShelf.needsRestock) {
-          shelfList.innerHTML = '<div class="col-span-full rounded-xl bg-amber-50 border border-dashed border-amber-300 p-3 text-center text-xs font-bold text-amber-800">尚未上架本輪 4 張卡牌，請於上方輸入後按下「確認上架」。</div>';
+          shelfList.innerHTML = `<div class="col-span-full rounded-xl bg-amber-50 border border-dashed border-amber-300 p-3 text-center text-xs font-bold text-amber-800">尚未上架本輪 4 張卡牌（每種卡片全場上限 ${SHOP_MAX_PER_CARD} 張），請於上方選擇後按下「確認上架」。</div>`;
         } else {
           shelfList.innerHTML = '';
           const activeShopTeam = waitingTeams[0] || null;
           state.shopShelf.slots.forEach((cid, idx) => {
             const def = getCardDef(cid);
             if (!def) return;
-            const sold = state.shopShelf.soldFlags[idx];
+            const remain = getShopCardRemaining(cid);
+            const sold = state.shopShelf.soldFlags[idx] || remain <= 0;
             const canSell = actionable && !sold && activeShopTeam && activeShopTeam.coins >= def.price;
             const item = document.createElement('div');
             item.className = `rounded-xl border p-2.5 flex items-center justify-between gap-2 ${sold ? 'bg-slate-100 border-slate-200 opacity-60' : 'bg-white border-amber-300'}`;
@@ -4493,10 +4717,10 @@
                   <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${def.cat === '機會' ? 'bg-violet-100 text-violet-700' : 'bg-purple-100 text-purple-800'}">${def.cat}</span>
                   <span class="text-xs font-black text-slate-900 truncate">${def.name}</span>
                 </div>
-                <div class="text-[11px] font-bold text-amber-700 mt-0.5">${def.price} 枚金幣</div>
+                <div class="text-[11px] font-bold text-amber-700 mt-0.5">${def.price} 幣・<span class="${remain <= 0 ? 'text-rose-600' : 'text-slate-500'}">剩 ${remain}/${SHOP_MAX_PER_CARD} 張</span></div>
               </div>
               <button type="button" ${canSell ? '' : 'disabled'} class="sm-sell-slot px-2.5 py-1.5 rounded-lg ${sold ? 'bg-slate-300 text-slate-600' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} disabled:opacity-50 disabled:cursor-not-allowed text-xs font-black shrink-0 transition">
-                ${sold ? '已售出' : '售出'}
+                ${remain <= 0 ? '已售罄' : (sold ? '已售出' : '售出')}
               </button>
             `;
             if (!sold && activeShopTeam) {
@@ -4517,8 +4741,9 @@
         if (waitingTeams.length === 0) {
           pSel.innerHTML = '<option value="">目前無等待小隊</option>';
         } else {
-          pSel.innerHTML = waitingTeams.map(t => `<option value="${t.id}">${t.name}（持有 ${t.coins} 幣）</option>`).join('');
-          if (waitingTeams.some(t => String(t.id) === prevP)) pSel.value = prevP;
+          const frontP = waitingTeams[0];
+          pSel.innerHTML = `<option value="${frontP.id}">🟢 進行中 #1｜${frontP.name}（持有 ${frontP.coins} 幣）</option>`;
+          pSel.value = String(frontP.id);
         }
         renderPrisonPendingTaskBox(actionable);
       } else {
@@ -4590,9 +4815,13 @@
           `<option value="${t.id}" ${t.id === team.pos ? 'selected' : ''}>第 ${t.id} 格・${t.name}</option>`
         ).join('');
 
+        const qInfoAdmin = getTeamStationQueueInfo(team);
+        const lockLabelText = (team.locked && team.locked.mode === 'station' && qInfoAdmin.total > 1)
+          ? (qInfoAdmin.index === 0 ? `🟢 進行中 (#1/${qInfoAdmin.total})` : `⏳ 排隊中 (#${qInfoAdmin.index + 1}/${qInfoAdmin.total})`)
+          : '🔒 鎖定中';
         const lockHtml = team.locked
-          ? `<div class="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1.5 flex items-center justify-between gap-2">
-               <span class="text-[11px] font-black text-rose-700">🔒 鎖定中</span>
+          ? `<div class="rounded-lg ${qInfoAdmin.index > 0 ? 'bg-amber-50 border-amber-200' : 'bg-rose-50 border-rose-200'} border px-2.5 py-1.5 flex items-center justify-between gap-2">
+               <span class="text-[11px] font-black ${qInfoAdmin.index > 0 ? 'text-amber-800' : 'text-rose-700'}">${lockLabelText}</span>
                <button type="button" data-admin-unlock="${team.id}" class="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black transition">🔓 強制解鎖</button>
              </div>`
           : '';
@@ -5234,9 +5463,13 @@
         if (!isGameRunning()) { showToast(getGameTimerMeta().toastMsg, 'rose'); return; }
         const team = getMyLeaderTeam();
         if (!team.locked) return;
+        const qInfo = getTeamStationQueueInfo(team);
+        if (qInfo.index > 0) {
+          showToast(`⏳ ${team.name} 仍在排隊第 ${qInfo.index + 1} 順位！`, 'amber');
+          return;
+        }
         team.locked = null;
-        state.shopShelf.needsRestock = true;
-        state.shopShelf.refreshCount = 0;
+        resetStationRoundForNextTeam(24);
         addLog(`🏪 [雜貨店結束放行] ${team.name} 完成購物並離開雜貨店，已自動放行移動`);
         saveState();
         renderLeaderView();
@@ -5361,14 +5594,16 @@
             if (!targetTeam.stats) targetTeam.stats = createDefaultTeamStats();
             targetTeam.stats.taskWinCount += 1;
             targetTeam.locked = null;
-            state.smWordScore = 0;
             stopTimer('過關・已自動放行');
+            resetStationRoundForNextTeam(tile.id);
+            const nextW = getWaitingTeamsAtStation(tile.id);
+            const nextMsg = nextW.length > 0 ? `｜下一隊：${nextW[0].name}` : '';
             if (wasPrisonTask) {
               addLog(`🎉 [監獄任務達標出獄] ${targetTeam.name} 於「${tile.name}」答對 ${tile.goalCount} 題過關，已免費出獄並自動放行`);
-              showToast(`🎉 ${targetTeam.name} 監獄任務達標，已直接出獄放行！`, 'emerald');
+              showToast(`🎉 ${targetTeam.name} 監獄任務達標，已直接出獄放行${nextMsg}！`, 'emerald');
             } else {
               addLog(`🎉 [任務達標自動放行] ${targetTeam.name} 於「${tile.name}」答對 ${tile.goalCount} 題過關，+4 幣並自動放行`);
-              showToast(`🎉 ${targetTeam.name} 達標過關 +4 幣，已自動放行！`, 'emerald');
+              showToast(`🎉 ${targetTeam.name} 達標過關 +4 幣，已自動放行${nextMsg}！`, 'emerald');
             }
             saveState();
             renderStationView();
@@ -5522,6 +5757,7 @@
         state.stationLive = {};
         state.adminCalls = [];
         state.settlement = createDefaultSettlement();
+        state.queueSeq = 0;
         saveState();
         renderGlobalTimerUI();
         renderAdminView();
